@@ -1,0 +1,831 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>母框積木</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Noto+Sans+TC:wght@400;500;700;900&display=swap">
+<style>
+/* Layout: one-column toy workbench on a studded baseplate; sentences are built from coloured bricks snapped onto a grey frame. */
+:root{
+  --bg:#E9EEF3; --plate:#DCE3EA; --stud:rgba(255,255,255,.55);
+  --card:#FFFFFF; --fg:#1C2633; --muted:#5D6B7C; --line:#C9D3DD;
+  --b0:#E2412E; --b1:#2D6BDF; --b2:#F0B400; --b0fg:#fff; --b1fg:#fff; --b2fg:#2a2000;
+  --frame:#8A97A6; --framefg:#fff;
+  --good:#1E9E5A; --goodbg:#DDF5E7; --bad:#D23A2A; --badbg:#FBE3DF;
+  --accent:#2D6BDF;
+  --f-display:"Fredoka","Noto Sans TC",system-ui,sans-serif;
+  --f-body:"Noto Sans TC",system-ui,-apple-system,"PingFang TC",sans-serif;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#141A22; --plate:#1B232D; --stud:rgba(255,255,255,.06);
+  --card:#1F2833; --fg:#E8EEF5; --muted:#9AA8B8; --line:#334150;
+  --b0:#E04A37; --b1:#3F7BEA; --b2:#F2BC1B; --frame:#4D5A69; --framefg:#E8EEF5;
+  --good:#3DCB7E; --goodbg:#163626; --bad:#FF6B5A; --badbg:#3A1B18; --accent:#5C92F2; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141A22; --plate:#1B232D; --stud:rgba(255,255,255,.06);
+  --card:#1F2833; --fg:#E8EEF5; --muted:#9AA8B8; --line:#334150;
+  --b0:#E04A37; --b1:#3F7BEA; --b2:#F2BC1B; --frame:#4D5A69; --framefg:#E8EEF5;
+  --good:#3DCB7E; --goodbg:#163626; --bad:#FF6B5A; --badbg:#3A1B18; --accent:#5C92F2; color-scheme:dark}
+html,body{min-height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--f-body);font-size:16px;line-height:1.55;
+  background-image:radial-gradient(circle,var(--stud) 0 5px,transparent 6px);background-size:28px 28px;
+  -webkit-tap-highlight-color:transparent}
+html[lang="ja"]{--f-body:"Hiragino Sans","Yu Gothic","Noto Sans JP",system-ui,sans-serif}
+html[lang="ko"]{--f-body:"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR",system-ui,sans-serif}
+html[lang="zh-CN"]{--f-body:"PingFang SC","Noto Sans SC","Microsoft YaHei",system-ui,sans-serif}
+html[lang="vi"],html[lang="es"]{--f-body:"Inter","Segoe UI",system-ui,-apple-system,sans-serif}
+.langpick{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:.85rem}
+.langpick select{font:inherit;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px}
+.wrap{max-width:720px;margin:0 auto;padding-block:20px 120px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+h1,h2,h3{font-family:var(--f-display);margin:0;text-wrap:balance}
+
+/* bricks */
+.brick{--c:var(--b0);--t:var(--b0fg);position:relative;display:inline-flex;align-items:center;justify-content:center;
+  background:var(--c);color:var(--t);font-family:var(--f-display);font-weight:600;font-size:1.05rem;line-height:1.2;
+  padding:13px 14px 9px;border-radius:7px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 2px 0 rgba(0,0,0,.12);
+  min-height:46px;text-align:center;transition:transform .12s}
+.brick::before{content:"";position:absolute;left:8px;right:8px;top:4px;height:6px;
+  background:radial-gradient(circle,rgba(255,255,255,.45) 0 2.5px,transparent 3px) 0 0/16px 6px repeat-x;opacity:.8}
+.brick.s1{--c:var(--b1);--t:var(--b1fg)} .brick.s2{--c:var(--b2);--t:var(--b2fg)}
+.brick.fr{--c:var(--frame);--t:var(--framefg);font-weight:500}
+.brick:has(small){flex-direction:column;gap:2px}
+.brick small{display:block;font-family:var(--f-body);font-weight:500;font-size:.72rem;opacity:.85}
+button.brick:hover{transform:translateY(-2px)} button.brick:active{transform:translateY(1px) scale(.98)}
+.brick.used{opacity:.25;pointer-events:none}
+.slot{display:inline-flex;min-width:84px;min-height:46px;border:2.5px dashed var(--line);border-radius:7px;vertical-align:middle}
+.slot.s0{border-color:color-mix(in srgb,var(--b0) 60%,transparent)} .slot.s1{border-color:color-mix(in srgb,var(--b1) 60%,transparent)} .slot.s2{border-color:color-mix(in srgb,var(--b2) 70%,transparent)}
+.snap{animation:snap .22s ease-out} @keyframes snap{0%{transform:translateY(-14px) scale(1.05)}70%{transform:translateY(2px)}100%{transform:none}}
+.pulse{animation:pulse 1s ease-in-out infinite} @keyframes pulse{50%{transform:translateY(-3px);box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 0 0 5px color-mix(in srgb,var(--c) 35%,transparent)}}
+.shake{animation:shake .4s} @keyframes shake{20%,60%{transform:translateX(-7px)}40%,80%{transform:translateX(7px)}}
+.sentence{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}
+.sentence .txt.p{margin-left:-6px}
+.sentence .txt{font-family:var(--f-display);font-size:1.15rem;font-weight:500}
+
+/* home */
+.top{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.logo{display:flex;align-items:center;gap:10px}
+.logo h1{font-size:2rem;letter-spacing:.02em}
+.tag{color:var(--muted);font-size:.9rem;margin:2px 0 0}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.stat{background:var(--card);border-radius:12px;padding:12px;display:flex;align-items:center;gap:10px;min-width:0;border:1px solid var(--line)}
+.stat b{font-family:var(--f-display);font-size:1.5rem;line-height:1;font-variant-numeric:tabular-nums}
+.stat span{display:block;color:var(--muted);font-size:.78rem;letter-spacing:.04em}
+.ring{flex:none}
+.go{width:100%;display:flex;align-items:center;justify-content:space-between;gap:14px;background:var(--b0);color:#fff;border-radius:14px;padding:18px 20px;
+  box-shadow:inset 0 -6px 0 rgba(0,0,0,.22);text-align:left}
+.go:hover{filter:brightness(1.05)} .go:active{transform:translateY(2px)}
+.go h2{font-size:1.5rem} .go p{margin:2px 0 0;opacity:.9;font-size:.9rem}
+.go .arrow{font-family:var(--f-display);font-size:2rem;flex:none}
+.hint{color:var(--muted);font-size:.85rem;margin:8px 2px 0}
+.box{margin-top:26px}
+.box h3{font-size:1rem;display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+.box h3 em{font-style:normal;color:var(--muted);font-family:var(--f-body);font-weight:500;font-size:.8rem}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.wb{font-size:.82rem;min-height:54px;padding:12px 8px 7px;justify-content:flex-start;text-align:left;width:100%}
+.wb.lock{--c:var(--plate);--t:var(--muted);box-shadow:inset 0 0 0 1.5px var(--line)}
+.wb.st1{--c:#9FB4CC;--t:#13202e}.wb.st2{--c:var(--b2);--t:var(--b2fg)}.wb.st3{--c:var(--b1);--t:#fff}.wb.st4,.wb.st5{--c:var(--good);--t:#fff}
+.legend{display:flex;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.75rem;margin-top:10px}
+.legend b{font-weight:400}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+.settings{display:flex;gap:16px;flex-wrap:wrap;margin-top:28px;color:var(--muted);font-size:.85rem}
+.settings label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.linkbtn{color:var(--muted);text-decoration:underline;font-size:.85rem}
+
+/* play */
+.bar{display:flex;align-items:center;gap:12px}
+.quit{font-size:1.4rem;color:var(--muted);width:36px;height:36px;border-radius:50%;flex:none}
+.prog{flex:1;height:14px;background:var(--plate);border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+.prog i{display:block;height:100%;width:0;background:var(--good);border-radius:8px;transition:width .35s}
+.combo{font-family:var(--f-display);font-weight:700;color:var(--b0);min-width:70px;text-align:right;font-variant-numeric:tabular-nums}
+.combo.hot{animation:pop .3s} @keyframes pop{50%{transform:scale(1.3)}}
+.stage{margin-top:22px;background:var(--card);border-radius:16px;padding:22px 18px;border:1px solid var(--line);min-height:300px}
+.kind{font-size:.75rem;letter-spacing:.12em;color:var(--muted);font-weight:700}
+.prompt{font-size:1.45rem;font-weight:700;margin:6px 0 18px;text-wrap:balance}
+.tray{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:26px;padding-top:18px;border-top:2px dashed var(--line)}
+.timer{height:6px;background:var(--plate);border-radius:4px;margin:14px 0 6px;overflow:hidden}
+.timer i{display:block;height:100%;background:var(--b2);width:100%}
+.cue{text-align:center;margin:20px 0 6px;font-size:1.05rem}
+.cue b{font-size:1.35rem}
+.choices{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.choices .brick{width:100%}
+.key{position:absolute;right:6px;bottom:3px;font-size:.62rem;opacity:.6;font-family:var(--f-body)}
+.table{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-top:20px}
+.col{display:flex;flex-direction:column;gap:7px}
+.col .brick{width:100%}
+.col .brick.on{outline:3px solid var(--fg);outline-offset:2px}
+.colh{font-size:.72rem;color:var(--muted);letter-spacing:.08em;font-weight:700}
+.zh{color:var(--muted);text-align:center;margin-top:10px}
+.listen{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:700;font-size:.9rem;padding:6px 10px;border-radius:8px}
+.listen:hover{background:var(--plate)}
+.mic{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:22px}
+.micbtn{width:84px;height:84px;border-radius:50%;background:var(--b0);color:#fff;font-size:2rem;box-shadow:inset 0 -5px 0 rgba(0,0,0,.25)}
+.micbtn.live{animation:pulse 1s infinite;--c:var(--b0)}
+.heard{min-height:1.6em;font-family:var(--f-display);font-size:1.1rem;text-align:center}
+.typerow{display:flex;gap:8px;margin-top:16px}
+.typerow input{flex:1;min-width:0;font:inherit;font-family:var(--f-display);padding:12px;border-radius:10px;border:2px solid var(--line);background:var(--bg);color:var(--fg)}
+.btn{font-weight:700;padding:12px 18px;border-radius:10px;background:var(--fg);color:var(--card);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+.btn.ghost{background:var(--plate);color:var(--fg)}
+.btn[disabled]{opacity:.4;pointer-events:none}
+.row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:18px}
+.float{position:fixed;font-family:var(--f-display);font-weight:700;color:var(--good);font-size:1.4rem;pointer-events:none;animation:up 1s forwards;z-index:30}
+@keyframes up{to{transform:translateY(-60px);opacity:0}}
+
+/* feedback sheet */
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(16px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));
+  background:var(--goodbg);border-top:3px solid var(--good);transform:translateY(110%);transition:transform .22s}
+.sheet.show{transform:none}
+.sheet.bad{background:var(--badbg);border-color:var(--bad)}
+.sheet .in{max-width:720px;margin:0 auto;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.sheet .msg{flex:1;min-width:200px}
+.sheet h3{color:var(--good);font-size:1.3rem}.sheet.bad h3{color:var(--bad)}
+.sheet p{margin:2px 0 0;font-family:var(--f-display);font-size:1.05rem}
+.sheet .btn{background:var(--good);color:#fff;min-width:130px}.sheet.bad .btn{background:var(--bad)}
+
+/* done */
+.done{text-align:center;padding-top:30px}
+.done .big{font-family:var(--f-display);font-size:4rem;font-weight:700;color:var(--good);line-height:1}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:24px 0}
+.grid3 .stat{flex-direction:column;align-items:flex-start}
+.toast{position:fixed;top:calc(16px + env(safe-area-inset-top,0px));left:50%;transform:translate(-50%,calc(-100% - 60px));visibility:hidden;background:var(--fg);color:var(--card);padding:10px 18px;border-radius:12px;font-weight:700;z-index:40;transition:transform .3s;max-width:calc(100% - 32px)}
+.toast.show{transform:translate(-50%,0);visibility:visible}
+.modal{position:fixed;inset:0;background:rgba(10,15,22,.55);z-index:25;display:flex;align-items:flex-end;justify-content:center}
+.modal .stage{width:100%;max-width:720px;margin:0;border-radius:18px 18px 0 0;max-height:85vh;overflow:auto;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
+@media (max-width:480px){.stats .stat{flex-direction:column;align-items:flex-start;gap:6px}.prompt{font-size:1.25rem}.brick{font-size:.98rem}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+
+<div class="wrap">
+  <section id="home">
+    <div class="top">
+      <div>
+        <div class="logo"><h1 data-i="title">母框積木</h1></div>
+        <p class="tag" data-i="tag"></p>
+      </div>
+      <label class="langpick"><span data-i="native">母語</span> <select id="langSel"></select></label>
+    </div>
+    <div class="stats">
+      <div class="stat"><svg class="ring" id="ring" width="44" height="44" viewBox="0 0 44 44"></svg><div><b id="todayXp">0</b><span><i data-i="today" style="font-style:normal">今日 XP</i> / <i id="goalTxt">200</i></span></div></div>
+      <div class="stat"><div><b id="streak">0</b><span data-i="streak">連續天數</span></div></div>
+      <div class="stat"><div><b id="lvl">1</b><span id="lvlTxt">等級</span></div></div>
+    </div>
+    <button class="go" id="goBtn"><div><h2 id="goTitle">開始一輪</h2><p id="goSub">約 3 分鐘</p></div><span class="arrow">→</span></button>
+    <p class="hint" id="goHint"></p>
+    <div id="boxes"></div>
+    <div class="legend">
+      <span><i style="background:var(--plate);box-shadow:inset 0 0 0 1.5px var(--line)"></i><b data-l="0"></b></span>
+      <span><i style="background:#9FB4CC"></i><b data-l="1"></b></span>
+      <span><i style="background:var(--b2)"></i><b data-l="2"></b></span>
+      <span><i style="background:var(--b1)"></i><b data-l="3"></b></span>
+      <span><i style="background:var(--good)"></i><b data-l="4"></b></span>
+    </div>
+    <div class="settings">
+      <label><input type="checkbox" id="autoSay" checked> <span data-i="autoSay"></span></label>
+      <label><span data-i="goal"></span> <select id="goalSel"><option>100</option><option selected>200</option><option>350</option><option>500</option></select> XP</label>
+      <label><span data-i="voice"></span> <select id="voiceSel"><option value="buttery"></option><option value="airy"></option><option value="glassy"></option><option value="rounded"></option></select></label>
+      <label><span data-i="rate"></span> <select id="rateSel"><option value="0.8"></option><option value="0.95" selected></option><option value="1.1"></option></select></label>
+      <button class="linkbtn" id="tryVoice" data-i="tryVoice"></button>
+      <button class="linkbtn" id="resetBtn" data-i="reset"></button>
+    </div>
+  </section>
+
+  <section id="play" hidden>
+    <div class="bar">
+      <button class="quit" id="quitBtn" aria-label="quit">×</button>
+      <div class="prog"><i id="progBar"></i></div>
+      <div class="combo" id="combo"></div>
+    </div>
+    <div class="stage" id="stage"></div>
+  </section>
+
+  <section id="done" hidden></section>
+</div>
+
+<div class="sheet" id="sheet"><div class="in"><div class="msg"><h3 id="shH"></h3><p id="shP"></p></div><button class="listen" id="shSay" data-i="hear"></button><button class="btn" id="shNext" data-i="cont"></button></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+// ---------- 母框資料：[盒, 英文母框, 中文母框, 槽0選項, 槽1選項] ----------
+const RAW=[
+[1,"I want to {0} {1}.","我{1}想{0}。",["go home|回家","grab a coffee|買杯咖啡","take a break|休息一下","see a movie|看電影","call my mom|打給我媽"],["tonight|今晚","right now|現在","this weekend|這週末","after work|下班後","later|等一下"]],
+[1,"I'm going to {0} {1}.","我{1}要{0}。",["hit the gym|去健身","do some shopping|買點東西","clean my room|打掃房間","cook dinner|煮晚餐","practice dancing|練舞"],["tomorrow|明天","tonight|今晚","in a bit|等一下","on Sunday|星期天","before work|上班前"]],
+[1,"Do you want to {0} {1}?","你{1}要不要{0}？",["grab lunch|一起吃午餐","hang out|出去玩","go for a walk|去散步","watch something|看點東西","come over|過來我這"],["later|晚點","this Friday|這週五","after class|下課後","tonight|今晚","sometime|找個時間"]],
+[1,"I've been {0} {1}.","我{1}一直{0}。",["working a lot|工作很多","learning English|在學英文","feeling tired|覺得很累","saving money|在存錢","sleeping late|很晚睡"],["lately|最近","all week|整個禮拜","since Monday|從星期一開始","for a while|有一陣子","these days|這陣子"]],
+[1,"Where can I find {0} {1}?","{1}哪裡有{0}？",["a pharmacy|藥局","a good café|不錯的咖啡廳","an ATM|提款機","the bus stop|公車站","a toilet|廁所"],["around here|這附近","near the beach|海灘附近","in town|市區","close by|近一點的地方","on this street|這條街上"]],
+[1,"Sorry, {0}.","抱歉，{0}。",["I didn't catch that|我沒聽清楚","I forgot your name|我忘了你的名字","I'm running late|我會晚到","I didn't mean that|我不是那個意思","I can't make it|我沒辦法去"]],
+[2,"I think {0} is {1}.","我覺得{0}{1}。",["this place|這地方","the new job|新工作","his idea|他的點子","the weather here|這裡的天氣","this song|這首歌"],["pretty good|蠻不錯的","a bit too much|有點太超過","way better|好很多","kind of boring|有點無聊","underrated|被低估了"]],
+[2,"It's hard to {0} when {1}.","{1}的時候，很難{0}。",["focus|專心","sleep|睡著","relax|放鬆","save money|存錢","stay positive|保持正面"],["you're tired|你很累","it's this hot|天氣這麼熱","everyone's talking|大家都在講話","you work nights|你上夜班","rent is so high|房租這麼貴"]],
+[2,"I'm not sure if I can {0} {1}.","我不確定能不能{1}{0}。",["make it|趕到","finish it|做完","be there|到場","help|幫忙","come|過來"],["on time|準時","today|今天","this week|這禮拜","by Friday|星期五前","tonight|今晚"]],
+[2,"The thing is, {0}.","問題是，{0}。",["I don't have a car|我沒有車","I've never done this before|我以前沒做過","it's too far|太遠了","my visa ends soon|我的簽證快到期了","I already ate|我已經吃過了"]],
+[2,"I'd rather {0} than {1}.","我寧願{0}，也不要{1}。",["stay in|待在家","walk|走路","cook at home|在家煮","work hard now|現在努力","say it straight|直接講"],["go out|出門","wait for the bus|等公車","eat out|外食","regret it later|以後後悔","pretend|假裝"]],
+[2,"What do you think about {0}?","你覺得{0}怎麼樣？",["moving to Sydney|搬去雪梨","the new manager|新主管","this outfit|這套穿搭","learning to surf|學衝浪","my plan|我的計畫"]],
+[3,"Could you {0} {1}?","{1}，你可以{0}嗎？",["send me the address|傳地址給我","check this for me|幫我看一下這個","give me a hand|幫個忙","say that again|再說一次","call me back|回電給我"],["when you get a chance|你有空時","later today|今天晚點","if you can|可以的話","by tonight|今晚之前","after lunch|午餐後"]],
+[3,"I'm looking for {0} {1}.","我在找{1}{0}。",["a job|工作","a room|房間","a gym|健身房","a dance studio|舞蹈教室","a second-hand car|二手車"],["near the city|市區附近的","under 300 a week|一週 300 以下的","that's not too far|不會太遠的","with good reviews|評價好的","close to the beach|靠近海灘的"]],
+[3,"I've never {0} before.","我以前從沒{0}。",["been to Sydney|去過雪梨","tried surfing|試過衝浪","driven on the left|靠左開過車","seen a kangaroo|看過袋鼠","taught a class|教過課"]],
+[3,"How long does it take to {0}?","{0}要多久？",["get to the airport|到機場","get a tax refund|拿到退稅","learn this dance|學會這支舞","fix the car|修好車","walk there|走過去"]],
+[3,"Let me know if {0}.","如果{0}，跟我說一聲。",["you need anything|你需要什麼","you're free|你有空","plans change|計畫有變","it's too much|太多了","you want to join|你想一起來"]],
+[3,"I used to {0}, but now {1}.","我以前{0}，但現在{1}。",["work in an office|在辦公室上班","live in Taipei|住台北","hate running|討厭跑步","be shy|很害羞","sleep in|睡很晚"],["I dance every day|我每天跳舞","I'm in Australia|我在澳洲","I love it|我很愛","I talk to strangers|我會跟陌生人聊天","I get up at six|我六點起床"]],
+[4,"It depends on {0}.","要看{0}。",["the weather|天氣","how much it costs|多少錢","what time you finish|你幾點結束","who's coming|誰會來","my boss|我老闆"]],
+[4,"Have you ever {0}?","你有{0}嗎？",["been to Taiwan|去過台灣","tried bubble tea|喝過珍奶","worked on a farm|在農場工作過","lived alone|一個人住過","danced in public|在大家面前跳過舞"]],
+[4,"I'm thinking about {0} {1}.","我在考慮{1}{0}。",["moving|搬家","changing jobs|換工作","buying a car|買車","taking a trip|去旅行","starting a class|開一門課"],["next month|下個月","soon|最近","after Christmas|聖誕節後","this year|今年","in spring|春天"]],
+[4,"That sounds {0}.","聽起來{0}。",["awesome|超棒","a bit risky|有點冒險","expensive|很貴","fun|很好玩","tiring|很累"]],
+[4,"The best part is {0}.","最棒的是{0}。",["the people|這裡的人","it's free|它是免費的","you can do it anywhere|在哪都能做","the view|景色","no one's in a rush|沒人在趕"]],
+[4,"If I were you, I'd {0}.","如果我是你，我會{0}。",["ask for a raise|要求加薪","just go for it|直接去做","take the job|接這份工作","sleep on it|想一晚再決定","tell her the truth|跟她說實話"]],
+[5,"I wish I could {0} {1}.","真希望我能{1}{0}。",["stay longer|待久一點","speak English fluently|說一口流利英文","see my family|見到家人","take a day off|請一天假","go back|回去"],["this year|今年","right now|現在","more often|更常","someday|有一天","again|再"]],
+[5,"It's not that {0}, it's just that {1}.","不是{0}，只是{1}。",["I don't like it|我不喜歡","I'm angry|我生氣","I'm lazy|我懶","it's bad|它不好","I don't care|我不在乎"],["I'm tired|我累了","I need time|我需要時間","it's too expensive|太貴了","I have plans|我有安排了","I'm not ready|我還沒準備好"]],
+[5,"Do you mind if I {0}?","你介意我{0}嗎？",["sit here|坐這裡","open the window|開窗","join you|加入你們","take a photo|拍張照","ask you something|問你一件事"]],
+[5,"I'm used to {0}.","我習慣{0}了。",["working early|很早上班","the heat|這種熱","living alone|一個人住","spicy food|吃辣","driving on the left|靠左開車"]],
+[5,"As soon as {0}, I'll {1}.","{0}，我就馬上{1}。",["I get home|我一到家","I finish work|我一下班","I get paid|我一領到薪水","I land|我一落地","it stops raining|雨一停"],["call you|打給你","let you know|跟你說","send it|寄出去","book the tickets|訂票","pay you back|還你錢"]],
+[5,"What I mean is, {0}.","我的意思是，{0}。",["we need more time|我們需要更多時間","I'm happy for you|我替你高興","it's not about money|重點不是錢","you did nothing wrong|你沒做錯什麼","let's keep it simple|簡單就好"]],
+[6,"I should have {0}.","我早該{0}。",["left earlier|早點出門","asked first|先問一下","brought a jacket|帶件外套","saved more|多存一點錢","listened to you|聽你的"]],
+[6,"You don't have to {0}.","你不用{0}。",["pay me back|還我錢","decide now|現在決定","say sorry|道歉","be perfect|很完美","do it alone|一個人扛"]],
+[6,"It turns out {0}.","結果{0}。",["the shop was closed|店沒開","he was right|他是對的","it was free|是免費的","I had the wrong date|我搞錯日期","she's from Taiwan too|她也是台灣人"]],
+[6,"Whatever happens, {0}.","不管發生什麼，{0}。",["don't give up|別放棄","call me|打給我","I've got your back|我挺你","keep dancing|繼續跳","we'll figure it out|我們會想辦法"]],
+[6,"I'm so glad {0}.","我很高興{0}。",["you came|你來了","we met|我們認識了","it worked out|事情順利","I moved here|我搬來這裡","you said that|你這麼說"]],
+[6,"How about we {0} {1}?","我們{1}{0}怎麼樣？",["meet up|見個面","grab dinner|吃個晚餐","go to the beach|去海邊","practice together|一起練習","split the bill|平分帳單"],["next week|下週","tomorrow|明天","this time|這次","on Saturday|星期六","after this|等一下"]]
+];
+const FRAMES=RAW.map((r,i)=>({id:i,box:r[0],en:r[1],zh:r[2],slots:r.slice(3).map(s=>s.map(x=>{const[e,z]=x.split("|");return{en:e,zh:z}}))}));
+// ---------- 介面文字 ----------
+const UI={
+"zh-TW":{name:"繁體中文",title:"母框積木",tag:"帕默替換法：一個母框，換幾塊積木，就是一句新的話。",today:"今日 XP",streak:"連續天數",lvlNext:n=>`等級・再 ${n} XP 升級`,start1:"開始第一輪",again:"再來一輪",newN:n=>`${n} 個新母框`,revN:n=>`${n} 個複習`,mins:"約 3 分鐘",
+ hint0:"每個母框是一句話的骨架。換掉彩色積木，你就多會說五句、十句、二十五句。",hintGoal:(l,s,d)=>`再 ${l} XP 達成今天的目標${s?"，連續 "+s+" 天別斷掉":""}。${d?"有 "+d+" 個母框該複習了。":""}`,hintDone:(a,b)=>`今天目標達成！已收集 ${a}/${b} 個母框。`,
+ legend:["還沒學","剛認識","熟悉中","會用了","脫口而出"],autoSay:"答對自動唸句子",goal:"每日目標",voice:"聲音",voices:["溫暖","輕柔","清亮","圓潤"],rate:"語速",rates:["慢","正常","快"],tryVoice:"▶ 試聽",reset:"重設進度",resetConfirm:"再按一次確認重設",resetDone:"進度已清空",
+ boxes:["日常基本","說出想法","生活辦事","聊天延伸","情緒和轉折","道地口氣"],boxN:n=>`第${"一二三四五六"[n-1]}盒`,colors:["紅","藍","黃"],swappable:c=>`${c}色積木・可替換`,listen:"▶ 聽這句",collected:"已收集",notLearned:"還沒學",close:"關閉",
+ kIntro:"新母框",kBuild:"拼句・把意思拼出來",kSwap:"閃電替換・只換一塊",kSpeak:"開口說・用母框說出這句",introNeed:n=>`換 ${n} 次積木解鎖`,introMore:n=>`再換 ${n} 次`,introGo:"收進積木盒 →",buildOk:v=>`拼對了！ +${v}`,wrong:"差一點，正確是：",
+ swapCue:(r,n,c)=>`第 ${r}/${n} 下・把${c}色積木換成：`,swapAll:"三連換全中！",swapSome:(k,n)=>`換對 ${k}/${n}`,hintFrame:"提示母框：",micIdle:"按下紅鈕，大聲說出來",typeOr:"或是打字回答",typeAfter:"說出來之後，打字確認",submit:"送出",giveup:"我說不出來，看答案",
+ perfect:v=>`完美！ +${v}`,correct:v=>`說對了！ +${v}`,youSaid:t=>`你說的是「${t}」，正確是：`,answer:"正確是：",listening:"聽你說…",micDenied:"麥克風沒開，改用打字吧",micRetry:"沒聽到，再按一次試試",combo:"連擊",cont:"繼續",hear:"▶ 聽",quit:"離開這一輪",
+ doneK:"這一輪完成",lvUp:n=>`升到等級 ${n}！`,acc:"正確率",best:"最高連擊",doneNew:(n,m,a,b)=>`新收進 ${n} 個母框，等於多會說 ${m} 句話。積木盒：${a}/${b}`,doneBox:(a,b)=>`積木盒：${a}/${b} 個母框`,doneGoal:"今天的目標達成了。明天回來，連續天數 +1。",doneLeft:n=>`再 ${n} XP 就達成今天的目標，大概再一輪。`,home:"回積木盒",lvlToast:n=>`升級！等級 ${n}`,native:"母語"},
+"zh-CN":{name:"简体中文",title:"母框积木",tag:"帕默替换法：一个母框，换几块积木，就是一句新的话。",today:"今日 XP",streak:"连续天数",lvlNext:n=>`等级・再 ${n} XP 升级`,start1:"开始第一轮",again:"再来一轮",newN:n=>`${n} 个新母框`,revN:n=>`${n} 个复习`,mins:"约 3 分钟",
+ hint0:"每个母框是一句话的骨架。换掉彩色积木，你就多会说五句、十句、二十五句。",hintGoal:(l,s,d)=>`再 ${l} XP 达成今天的目标${s?"，连续 "+s+" 天别断掉":""}。${d?"有 "+d+" 个母框该复习了。":""}`,hintDone:(a,b)=>`今天目标达成！已收集 ${a}/${b} 个母框。`,
+ legend:["还没学","刚认识","熟悉中","会用了","脱口而出"],autoSay:"答对自动读句子",goal:"每日目标",voice:"声音",voices:["温暖","轻柔","清亮","圆润"],rate:"语速",rates:["慢","正常","快"],tryVoice:"▶ 试听",reset:"重置进度",resetConfirm:"再按一次确认重置",resetDone:"进度已清空",
+ boxes:["日常基本","说出想法","生活办事","聊天延伸","情绪和转折","地道口气"],boxN:n=>`第${"一二三四五六"[n-1]}盒`,colors:["红","蓝","黄"],swappable:c=>`${c}色积木・可替换`,listen:"▶ 听这句",collected:"已收集",notLearned:"还没学",close:"关闭",
+ kIntro:"新母框",kBuild:"拼句・把意思拼出来",kSwap:"闪电替换・只换一块",kSpeak:"开口说・用母框说出这句",introNeed:n=>`换 ${n} 次积木解锁`,introMore:n=>`再换 ${n} 次`,introGo:"收进积木盒 →",buildOk:v=>`拼对了！ +${v}`,wrong:"差一点，正确是：",
+ swapCue:(r,n,c)=>`第 ${r}/${n} 下・把${c}色积木换成：`,swapAll:"三连换全中！",swapSome:(k,n)=>`换对 ${k}/${n}`,hintFrame:"提示母框：",micIdle:"按下红钮，大声说出来",typeOr:"或者打字回答",typeAfter:"说出来之后，打字确认",submit:"提交",giveup:"我说不出来，看答案",
+ perfect:v=>`完美！ +${v}`,correct:v=>`说对了！ +${v}`,youSaid:t=>`你说的是「${t}」，正确是：`,answer:"正确是：",listening:"听你说…",micDenied:"麦克风没开，改用打字吧",micRetry:"没听到，再按一次试试",combo:"连击",cont:"继续",hear:"▶ 听",quit:"离开这一轮",
+ doneK:"这一轮完成",lvUp:n=>`升到等级 ${n}！`,acc:"正确率",best:"最高连击",doneNew:(n,m,a,b)=>`新收进 ${n} 个母框，等于多会说 ${m} 句话。积木盒：${a}/${b}`,doneBox:(a,b)=>`积木盒：${a}/${b} 个母框`,doneGoal:"今天的目标达成了。明天回来，连续天数 +1。",doneLeft:n=>`再 ${n} XP 就达成今天的目标，大概再一轮。`,home:"回积木盒",lvlToast:n=>`升级！等级 ${n}`,native:"母语"},
+"ja":{name:"日本語",title:"フレーム積み木",tag:"パーマーの置き換え練習：ひとつの型に、積み木を入れ替えるだけで新しい一文に。",today:"今日の XP",streak:"連続日数",lvlNext:n=>`レベル・あと ${n} XP`,start1:"最初のラウンドを始める",again:"もう1ラウンド",newN:n=>`新しい型 ${n} 個`,revN:n=>`復習 ${n} 個`,mins:"約3分",
+ hint0:"型は文の骨組み。色つきの積み木を入れ替えれば、5文、10文、25文と言えるようになる。",hintGoal:(l,s,d)=>`今日の目標まであと ${l} XP${s?"。連続 "+s+" 日を切らさないで":""}。${d?"復習が "+d+" 個あります。":""}`,hintDone:(a,b)=>`今日の目標達成！型を ${a}/${b} 個集めました。`,
+ legend:["未学習","出会った","慣れてきた","使える","すらすら"],autoSay:"正解したら読み上げる",goal:"1日の目標",voice:"声",voices:["あたたかい","やわらかい","クリア","まるい"],rate:"速さ",rates:["ゆっくり","ふつう","速い"],tryVoice:"▶ 試聴",reset:"進み具合をリセット",resetConfirm:"もう一度押すとリセット",resetDone:"リセットしました",
+ boxes:["毎日の基本","考えを言う","生活の用事","会話を広げる","気持ちと切り返し","ネイティブらしく"],boxN:n=>`第${n}箱`,colors:["赤","青","黄"],swappable:c=>`${c}の積み木・入れ替え可`,listen:"▶ 聞く",collected:"集めた",notLearned:"未学習",close:"閉じる",
+ kIntro:"新しい型",kBuild:"組み立て・意味どおりに並べる",kSwap:"高速置き換え・1個だけ替える",kSpeak:"声に出す・型を使って言う",introNeed:n=>`${n} 回入れ替えて解放`,introMore:n=>`あと ${n} 回`,introGo:"積み木箱に入れる →",buildOk:v=>`正解！ +${v}`,wrong:"おしい、正解は：",
+ swapCue:(r,n,c)=>`${r}/${n} 回目・${c}の積み木を次に替えて：`,swapAll:"3連続正解！",swapSome:(k,n)=>`${k}/${n} 正解`,hintFrame:"ヒントの型：",micIdle:"赤いボタンを押して声に出そう",typeOr:"または入力して答える",typeAfter:"声に出したら入力して確認",submit:"送信",giveup:"言えない、答えを見る",
+ perfect:v=>`完璧！ +${v}`,correct:v=>`正解！ +${v}`,youSaid:t=>`あなたの答え「${t}」、正解は：`,answer:"正解は：",listening:"聞いています…",micDenied:"マイクがオフです。入力で答えてね",micRetry:"聞き取れませんでした。もう一度どうぞ",combo:"コンボ",cont:"次へ",hear:"▶ 聞く",quit:"このラウンドをやめる",
+ doneK:"ラウンド完了",lvUp:n=>`レベル ${n} にアップ！`,acc:"正答率",best:"最大コンボ",doneNew:(n,m,a,b)=>`新しい型を ${n} 個ゲット。言える文が ${m} 文増えました。積み木箱：${a}/${b}`,doneBox:(a,b)=>`積み木箱：${a}/${b}`,doneGoal:"今日の目標達成。明日また来れば連続日数 +1。",doneLeft:n=>`今日の目標まであと ${n} XP。だいたいもう1ラウンド。`,home:"積み木箱に戻る",lvlToast:n=>`レベルアップ！レベル ${n}`,native:"母語"},
+"ko":{name:"한국어",title:"문장틀 블록",tag:"파머의 대치 연습: 문장틀 하나에 블록만 바꾸면 새로운 문장이 돼요.",today:"오늘 XP",streak:"연속 일수",lvlNext:n=>`레벨・${n} XP 남음`,start1:"첫 라운드 시작",again:"한 라운드 더",newN:n=>`새 문장틀 ${n}개`,revN:n=>`복습 ${n}개`,mins:"약 3분",
+ hint0:"문장틀은 문장의 뼈대예요. 색깔 블록만 바꾸면 5문장, 10문장, 25문장을 말할 수 있어요.",hintGoal:(l,s,d)=>`오늘 목표까지 ${l} XP 남았어요${s?". 연속 "+s+"일 끊기지 않게":""}. ${d?"복습할 문장틀이 "+d+"개 있어요.":""}`,hintDone:(a,b)=>`오늘 목표 달성! 문장틀 ${a}/${b}개 모았어요.`,
+ legend:["안 배움","처음 봄","익숙해지는 중","쓸 수 있음","술술 나옴"],autoSay:"맞히면 문장 읽어 주기",goal:"하루 목표",voice:"목소리",voices:["따뜻한","부드러운","맑은","둥근"],rate:"속도",rates:["느리게","보통","빠르게"],tryVoice:"▶ 미리 듣기",reset:"진도 초기화",resetConfirm:"한 번 더 누르면 초기화",resetDone:"초기화했어요",
+ boxes:["일상 기본","생각 말하기","생활 용무","대화 넓히기","감정과 전환","원어민 말투"],boxN:n=>`${n}번 상자`,colors:["빨간","파란","노란"],swappable:c=>`${c} 블록・교체 가능`,listen:"▶ 듣기",collected:"모음",notLearned:"안 배움",close:"닫기",
+ kIntro:"새 문장틀",kBuild:"조립・뜻에 맞게 맞추기",kSwap:"번개 교체・하나만 바꾸기",kSpeak:"말하기・문장틀로 말해 보기",introNeed:n=>`${n}번 바꾸면 잠금 해제`,introMore:n=>`${n}번 더`,introGo:"블록 상자에 넣기 →",buildOk:v=>`정답! +${v}`,wrong:"아깝다, 정답은:",
+ swapCue:(r,n,c)=>`${r}/${n}번째・${c} 블록을 이걸로 바꾸세요:`,swapAll:"3연속 정답!",swapSome:(k,n)=>`${k}/${n} 정답`,hintFrame:"힌트 문장틀:",micIdle:"빨간 버튼을 누르고 크게 말해요",typeOr:"또는 입력해서 답하기",typeAfter:"말한 다음 입력해서 확인",submit:"제출",giveup:"모르겠어요, 답 보기",
+ perfect:v=>`완벽해요! +${v}`,correct:v=>`정답! +${v}`,youSaid:t=>`말한 문장 "${t}", 정답은:`,answer:"정답은:",listening:"듣는 중…",micDenied:"마이크가 꺼져 있어요. 입력으로 답해요",micRetry:"못 들었어요. 다시 눌러 보세요",combo:"콤보",cont:"계속",hear:"▶ 듣기",quit:"이번 라운드 나가기",
+ doneK:"라운드 완료",lvUp:n=>`레벨 ${n} 달성!`,acc:"정답률",best:"최고 콤보",doneNew:(n,m,a,b)=>`새 문장틀 ${n}개 획득, 말할 수 있는 문장이 ${m}개 늘었어요. 블록 상자: ${a}/${b}`,doneBox:(a,b)=>`블록 상자: ${a}/${b}`,doneGoal:"오늘 목표 달성. 내일 다시 오면 연속 일수 +1.",doneLeft:n=>`오늘 목표까지 ${n} XP, 한 라운드 정도 남았어요.`,home:"블록 상자로",lvlToast:n=>`레벨 업! 레벨 ${n}`,native:"모국어"},
+"vi":{name:"Tiếng Việt",title:"Khung Câu Lắp Ghép",tag:"Phương pháp thay thế của Palmer: một khung câu, thay vài khối là có câu mới.",today:"XP hôm nay",streak:"Ngày liên tiếp",lvlNext:n=>`Cấp・còn ${n} XP`,start1:"Bắt đầu vòng đầu",again:"Chơi thêm vòng",newN:n=>`${n} khung mới`,revN:n=>`${n} ôn tập`,mins:"khoảng 3 phút",
+ hint0:"Mỗi khung là bộ xương của một câu. Thay khối màu là bạn nói thêm được 5, 10, 25 câu.",hintGoal:(l,s,d)=>`Còn ${l} XP nữa là đạt mục tiêu hôm nay${s?", đừng để đứt chuỗi "+s+" ngày":""}. ${d?"Có "+d+" khung cần ôn.":""}`,hintDone:(a,b)=>`Đã đạt mục tiêu hôm nay! Đã sưu tầm ${a}/${b} khung.`,
+ legend:["Chưa học","Mới gặp","Đang quen","Dùng được","Nói trôi chảy"],autoSay:"Đọc câu khi trả lời đúng",goal:"Mục tiêu ngày",voice:"Giọng",voices:["Ấm","Nhẹ","Trong","Tròn"],rate:"Tốc độ",rates:["Chậm","Vừa","Nhanh"],tryVoice:"▶ Nghe thử",reset:"Xóa tiến độ",resetConfirm:"Bấm lần nữa để xóa",resetDone:"Đã xóa tiến độ",
+ boxes:["Cơ bản hằng ngày","Nói suy nghĩ","Việc đời sống","Mở rộng trò chuyện","Cảm xúc và chuyển ý","Giọng bản xứ"],boxN:n=>`Hộp ${n}`,colors:["đỏ","xanh","vàng"],swappable:c=>`Khối ${c}・có thể thay`,listen:"▶ Nghe câu này",collected:"Đã có",notLearned:"Chưa học",close:"Đóng",
+ kIntro:"Khung mới",kBuild:"Ghép câu・ghép đúng nghĩa",kSwap:"Thay nhanh・chỉ thay một khối",kSpeak:"Nói ra・dùng khung để nói",introNeed:n=>`Thay ${n} lần để mở khóa`,introMore:n=>`Thay thêm ${n} lần`,introGo:"Cất vào hộp →",buildOk:v=>`Đúng rồi! +${v}`,wrong:"Suýt nữa, đáp án là:",
+ swapCue:(r,n,c)=>`Lượt ${r}/${n}・đổi khối ${c} thành:`,swapAll:"Đúng cả 3!",swapSome:(k,n)=>`Đúng ${k}/${n}`,hintFrame:"Khung gợi ý:",micIdle:"Bấm nút đỏ và nói to lên",typeOr:"Hoặc gõ câu trả lời",typeAfter:"Nói xong thì gõ để kiểm tra",submit:"Gửi",giveup:"Tôi không nói được, xem đáp án",
+ perfect:v=>`Hoàn hảo! +${v}`,correct:v=>`Nói đúng rồi! +${v}`,youSaid:t=>`Bạn nói "${t}", đáp án là:`,answer:"Đáp án là:",listening:"Đang nghe…",micDenied:"Micro đang tắt, hãy gõ câu trả lời",micRetry:"Chưa nghe rõ, bấm lại nhé",combo:"Combo",cont:"Tiếp tục",hear:"▶ Nghe",quit:"Rời vòng này",
+ doneK:"Hoàn thành vòng",lvUp:n=>`Lên cấp ${n}!`,acc:"Độ chính xác",best:"Combo cao nhất",doneNew:(n,m,a,b)=>`Có thêm ${n} khung mới, nói được thêm ${m} câu. Hộp khối: ${a}/${b}`,doneBox:(a,b)=>`Hộp khối: ${a}/${b}`,doneGoal:"Đã đạt mục tiêu hôm nay. Mai quay lại để chuỗi ngày +1.",doneLeft:n=>`Còn ${n} XP nữa là đạt mục tiêu, khoảng một vòng nữa.`,home:"Về hộp khối",lvlToast:n=>`Lên cấp! Cấp ${n}`,native:"Tiếng mẹ đẻ"},
+"es":{name:"Español",title:"Bloques de Frases",tag:"Método de sustitución de Palmer: una estructura, cambias unos bloques y tienes una frase nueva.",today:"XP de hoy",streak:"Días seguidos",lvlNext:n=>`Nivel・faltan ${n} XP`,start1:"Empezar primera ronda",again:"Otra ronda",newN:n=>`${n} estructuras nuevas`,revN:n=>`${n} repasos`,mins:"unos 3 minutos",
+ hint0:"Cada estructura es el esqueleto de una frase. Cambia los bloques de color y podrás decir 5, 10, 25 frases más.",hintGoal:(l,s,d)=>`Faltan ${l} XP para la meta de hoy${s?"; no rompas tu racha de "+s+" días":""}. ${d?"Tienes "+d+" estructuras para repasar.":""}`,hintDone:(a,b)=>`¡Meta de hoy cumplida! Llevas ${a}/${b} estructuras.`,
+ legend:["Sin aprender","Recién vista","Agarrando práctica","Ya la uso","Me sale sola"],autoSay:"Leer la frase al acertar",goal:"Meta diaria",voice:"Voz",voices:["Cálida","Suave","Clara","Redonda"],rate:"Velocidad",rates:["Lenta","Normal","Rápida"],tryVoice:"▶ Probar",reset:"Reiniciar progreso",resetConfirm:"Pulsa otra vez para reiniciar",resetDone:"Progreso borrado",
+ boxes:["Lo básico","Dar tu opinión","Trámites y vida diaria","Alargar la charla","Emociones y giros","Como nativo"],boxN:n=>`Caja ${n}`,colors:["rojo","azul","amarillo"],swappable:c=>`Bloque ${c}・intercambiable`,listen:"▶ Escuchar",collected:"Conseguida",notLearned:"Sin aprender",close:"Cerrar",
+ kIntro:"Estructura nueva",kBuild:"Armar・construye el significado",kSwap:"Cambio rápido・cambia solo uno",kSpeak:"Habla・dilo con la estructura",introNeed:n=>`Cambia ${n} veces para desbloquear`,introMore:n=>`Faltan ${n} cambios`,introGo:"Guardar en la caja →",buildOk:v=>`¡Correcto! +${v}`,wrong:"Casi. La respuesta es:",
+ swapCue:(r,n,c)=>`Cambio ${r}/${n}・pon en el bloque ${c}:`,swapAll:"¡3 de 3!",swapSome:(k,n)=>`${k}/${n} correctos`,hintFrame:"Estructura de pista:",micIdle:"Pulsa el botón rojo y dilo en voz alta",typeOr:"O escribe tu respuesta",typeAfter:"Dilo en voz alta y luego escríbelo",submit:"Enviar",giveup:"No me sale, ver respuesta",
+ perfect:v=>`¡Perfecto! +${v}`,correct:v=>`¡Bien dicho! +${v}`,youSaid:t=>`Dijiste "${t}". La respuesta es:`,answer:"La respuesta es:",listening:"Escuchando…",micDenied:"El micrófono está apagado; escribe la respuesta",micRetry:"No te escuché, inténtalo otra vez",combo:"Combo",cont:"Continuar",hear:"▶ Oír",quit:"Salir de la ronda",
+ doneK:"Ronda terminada",lvUp:n=>`¡Subiste al nivel ${n}!`,acc:"Aciertos",best:"Mejor combo",doneNew:(n,m,a,b)=>`${n} estructuras nuevas: ya puedes decir ${m} frases más. Caja: ${a}/${b}`,doneBox:(a,b)=>`Caja: ${a}/${b}`,doneGoal:"Meta de hoy cumplida. Vuelve mañana y tu racha sube +1.",doneLeft:n=>`Faltan ${n} XP para la meta de hoy, más o menos una ronda.`,home:"Volver a la caja",lvlToast:n=>`¡Subiste de nivel! Nivel ${n}`,native:"Idioma nativo"}
+};
+// ---------- 母框翻譯：模板§槽0選項|...§槽1選項|...（順序同 RAW） ----------
+const FR={
+"zh-CN":[
+"我{1}想{0}。§回家|买杯咖啡|休息一下|看电影|打给我妈§今晚|现在|这周末|下班后|等一下",
+"我{1}要{0}。§去健身|买点东西|打扫房间|煮晚餐|练舞§明天|今晚|等一下|星期天|上班前",
+"你{1}要不要{0}？§一起吃午饭|出去玩|去散步|看点东西|过来我这§晚点|这周五|下课后|今晚|找个时间",
+"我{1}一直{0}。§工作很多|在学英语|觉得很累|在存钱|很晚睡§最近|整个礼拜|从星期一开始|有一阵子|这阵子",
+"{1}哪里有{0}？§药店|不错的咖啡厅|取款机|公交车站|厕所§这附近|海滩附近|市区|近一点的地方|这条街上",
+"抱歉，{0}。§我没听清楚|我忘了你的名字|我会晚到|我不是那个意思|我没办法去",
+"我觉得{0}{1}。§这地方|新工作|他的点子|这里的天气|这首歌§挺不错的|有点太过了|好很多|有点无聊|被低估了",
+"{1}的时候，很难{0}。§专心|睡着|放松|存钱|保持积极§你很累|天气这么热|大家都在讲话|你上夜班|房租这么贵",
+"我不确定能不能{1}{0}。§赶到|做完|到场|帮忙|过来§准时|今天|这礼拜|星期五前|今晚",
+"问题是，{0}。§我没有车|我以前没做过|太远了|我的签证快到期了|我已经吃过了",
+"我宁愿{0}，也不要{1}。§待在家|走路|在家做饭|现在努力|直接说§出门|等公交车|在外面吃|以后后悔|假装",
+"你觉得{0}怎么样？§搬去悉尼|新主管|这套穿搭|学冲浪|我的计划",
+"{1}，你可以{0}吗？§发地址给我|帮我看一下这个|帮个忙|再说一次|回电话给我§你有空时|今天晚点|可以的话|今晚之前|午饭后",
+"我在找{1}{0}。§工作|房间|健身房|舞蹈教室|二手车§市区附近的|一周 300 以下的|不会太远的|评价好的|靠近海滩的",
+"我以前从没{0}。§去过悉尼|试过冲浪|靠左开过车|看过袋鼠|教过课",
+"{0}要多久？§到机场|拿到退税|学会这支舞|修好车|走过去",
+"如果{0}，跟我说一声。§你需要什么|你有空|计划有变|太多了|你想一起来",
+"我以前{0}，但现在{1}。§在办公室上班|住台北|讨厌跑步|很害羞|睡很晚§我每天跳舞|我在澳洲|我很爱|我会跟陌生人聊天|我六点起床",
+"要看{0}。§天气|多少钱|你几点结束|谁会来|我老板",
+"你有{0}吗？§去过台湾|喝过珍珠奶茶|在农场工作过|一个人住过|在大家面前跳过舞",
+"我在考虑{1}{0}。§搬家|换工作|买车|去旅行|开一门课§下个月|最近|圣诞节后|今年|春天",
+"听起来{0}。§超棒|有点冒险|很贵|很好玩|很累",
+"最棒的是{0}。§这里的人|它是免费的|在哪都能做|风景|没人在赶",
+"如果我是你，我会{0}。§要求加薪|直接去做|接这份工作|想一晚再决定|跟她说实话",
+"真希望我能{1}{0}。§待久一点|说一口流利的英语|见到家人|请一天假|回去§今年|现在|更常|有一天|再",
+"不是{0}，只是{1}。§我不喜欢|我生气|我懒|它不好|我不在乎§我累了|我需要时间|太贵了|我有安排了|我还没准备好",
+"你介意我{0}吗？§坐这里|开窗|加入你们|拍张照|问你一件事",
+"我习惯{0}了。§很早上班|这种热|一个人住|吃辣|靠左开车",
+"{0}，我就马上{1}。§我一到家|我一下班|我一拿到工资|我一落地|雨一停§打给你|跟你说|寄出去|订票|还你钱",
+"我的意思是，{0}。§我们需要更多时间|我替你高兴|重点不是钱|你没做错什么|简单就好",
+"我早该{0}。§早点出门|先问一下|带件外套|多存一点钱|听你的",
+"你不用{0}。§还我钱|现在决定|道歉|很完美|一个人扛",
+"结果{0}。§店没开|他是对的|是免费的|我搞错日期|她也是台湾人",
+"不管发生什么，{0}。§别放弃|打给我|我挺你|继续跳|我们会想办法",
+"我很高兴{0}。§你来了|我们认识了|事情顺利|我搬来这里|你这么说",
+"我们{1}{0}怎么样？§见个面|吃个晚饭|去海边|一起练习|AA 制§下周|明天|这次|星期六|等一下"],
+"ja":[
+"{1}、{0}たい。§家に帰り|コーヒーを買い|ちょっと休み|映画を見|母に電話し§今夜|今すぐ|今週末|仕事の後で|あとで",
+"{1}、{0}つもりです。§ジムに行く|ちょっと買い物をする|部屋を掃除する|夕飯を作る|ダンスを練習する§明日|今夜|もう少ししたら|日曜日に|仕事の前に",
+"{1}、{0}？§一緒にランチしない|遊びに行かない|散歩しない|何か見ない|うちに来ない§あとで|今週の金曜|授業の後|今夜|今度",
+"{1}、ずっと{0}。§仕事が多い|英語を勉強している|疲れている|貯金している|夜ふかししている§最近|今週は|月曜から|しばらく|このところ",
+"{1}{0}はどこにありますか？§薬局|いいカフェ|ATM|バス停|トイレ§この辺の|ビーチの近くの|街中の|近くの|この通りの",
+"ごめん、{0}。§聞き取れなかった|名前を忘れちゃった|遅れそう|そういう意味じゃなかった|行けなくなった",
+"{0}は{1}と思う。§ここ|新しい仕事|彼のアイデア|ここの天気|この曲§なかなかいい|ちょっとやりすぎだ|ずっといい|ちょっと退屈だ|過小評価されている",
+"{1}と、{0}のは難しい。§集中する|眠る|リラックスする|貯金する|前向きでいる§疲れている|こんなに暑い|みんなが話している|夜勤をしている|家賃がこんなに高い",
+"{1}{0}かどうか分からない。§間に合う|終わらせられる|行ける|手伝える|来られる§時間どおりに|今日|今週中に|金曜までに|今夜",
+"実は、{0}。§車を持ってないんだ|これはやったことがないんだ|遠すぎるんだ|ビザがもうすぐ切れるんだ|もう食べちゃったんだ",
+"{1}より、{0}ほうがいい。§家にいる|歩く|家で作る|今がんばる|はっきり言う§出かける|バスを待つ|外食する|後で後悔する|ふりをする",
+"{0}についてどう思う？§シドニーに引っ越すこと|新しい上司|このコーデ|サーフィンを習うこと|私の計画",
+"{1}、{0}もらえますか？§住所を送って|これを見て|ちょっと手伝って|もう一度言って|折り返し電話して§時間があるときに|今日中に|できれば|今夜までに|昼ごはんの後で",
+"{1}{0}を探しています。§仕事|部屋|ジム|ダンススタジオ|中古車§街の近くの|週300ドル以下の|あまり遠くない|評判のいい|ビーチに近い",
+"今まで{0}ことがない。§シドニーに行った|サーフィンをした|左側を運転した|カンガルーを見た|授業をした",
+"{0}のにどれくらいかかる？§空港に行く|税金の還付を受ける|このダンスを覚える|車を直す|歩いて行く",
+"{0}なら教えてね。§何か必要|暇|予定が変わる|多すぎる|一緒に来たい",
+"前は{0}けど、今は{1}。§オフィスで働いていた|台北に住んでいた|走るのが嫌いだった|人見知りだった|朝寝坊していた§毎日踊っている|オーストラリアにいる|大好き|知らない人とも話す|6時に起きる",
+"{0}次第だね。§天気|値段|何時に終わるか|誰が来るか|上司",
+"{0}ことある？§台湾に行った|タピオカミルクティーを飲んだ|農場で働いた|一人暮らしをした|人前で踊った",
+"{1}{0}ことを考えている。§引っ越す|転職する|車を買う|旅行に行く|クラスを始める§来月|近いうちに|クリスマスの後に|今年|春に",
+"それ、{0}ね。§最高だ|ちょっとリスキーだ|高そうだ|楽しそうだ|大変そうだ",
+"一番いいのは{0}だね。§ここの人たち|無料なところ|どこでもできるところ|景色|誰も急いでいないところ",
+"私だったら、{0}。§昇給をお願いする|思い切ってやる|その仕事を受ける|一晩考える|彼女に本当のことを言う",
+"{1}{0}たらいいのに。§もっと長くいられ|英語をペラペラ話せ|家族に会え|一日休みを取れ|帰れ§今年|今すぐ|もっと頻繁に|いつか|もう一度",
+"{0}わけじゃなくて、ただ{1}だけ。§嫌いな|怒っている|怠けている|悪い|どうでもいい§疲れている|時間が必要な|高すぎる|予定がある|まだ準備ができていない",
+"{0}もいい？§ここに座って|窓を開けて|仲間に入って|写真を撮って|ちょっと聞いて",
+"{0}にはもう慣れた。§早朝の仕事|この暑さ|一人暮らし|辛い食べ物|左側通行の運転",
+"{0}、すぐ{1}。§家に着いたら|仕事が終わったら|給料が入ったら|着陸したら|雨がやんだら§電話するね|知らせるね|送るね|チケットを取るね|お金を返すね",
+"つまり、{0}。§もっと時間が必要ってこと|あなたのことを本当によかったと思ってるってこと|お金の問題じゃないってこと|あなたは何も悪くないってこと|シンプルにいこうってこと",
+"{0}ばよかった。§もっと早く出れ|先に聞け|上着を持ってくれ|もっと貯金しておけ|あなたの言うことを聞け",
+"{0}なくていいよ。§お金を返さ|今決め|謝ら|完璧じゃ|一人で抱え込ま",
+"結局、{0}。§店は閉まっていた|彼が正しかった|無料だった|日にちを間違えていた|彼女も台湾出身だった",
+"何があっても、{0}。§あきらめないで|電話して|私は味方だよ|踊り続けて|なんとかなるよ",
+"{0}本当によかった。§来てくれて|出会えて|うまくいって|ここに引っ越してきて|そう言ってくれて",
+"{1}、{0}のはどう？§会う|夜ごはんを食べる|海に行く|一緒に練習する|割り勘にする§来週|明日|今回は|土曜日に|このあと"],
+"ko":[
+"저는 {1} {0} 싶어요.§집에 가고|커피 한잔 사고|좀 쉬고|영화 보고|엄마한테 전화하고§오늘 밤에|지금|이번 주말에|퇴근하고|이따가",
+"{1} {0} 거예요.§헬스장 갈|장 좀 볼|방 청소할|저녁 만들|춤 연습할§내일|오늘 밤에|조금 이따|일요일에|출근 전에",
+"{1} {0}?§같이 점심 먹을래요|놀래요|산책할래요|뭐 좀 볼래요|우리 집에 올래요§이따가|이번 금요일에|수업 끝나고|오늘 밤에|언제",
+"{1} 계속 {0}.§일이 많았어요|영어 공부하고 있어요|피곤했어요|돈 모으고 있어요|늦게 자고 있어요§요즘|이번 주 내내|월요일부터|한동안|요새",
+"{1} {0} 어디 있어요?§약국|괜찮은 카페|ATM|버스 정류장|화장실§이 근처에|해변 근처에|시내에|가까운 곳에|이 길에",
+"미안해요, {0}.§잘 못 들었어요|이름을 깜빡했어요|좀 늦을 것 같아요|그런 뜻이 아니었어요|못 갈 것 같아요",
+"{0} {1}.§이곳은|새 일은|그 사람 아이디어는|여기 날씨는|이 노래는§꽤 괜찮은 것 같아요|좀 과한 것 같아요|훨씬 나은 것 같아요|좀 지루한 것 같아요|저평가된 것 같아요",
+"{1} {0} 힘들어요.§집중하기|잠들기|쉬기|돈 모으기|긍정적이기§피곤하면|이렇게 더우면|다들 떠들면|야간 근무하면|월세가 이렇게 비싸면",
+"{1} {0} 수 있을지 모르겠어요.§도착할|끝낼|갈|도와줄|올§제시간에|오늘|이번 주에|금요일까지|오늘 밤에",
+"사실은, {0}.§차가 없어요|이거 해 본 적이 없어요|너무 멀어요|비자가 곧 끝나요|벌써 먹었어요",
+"{1} 차라리 {0} 게 나아요.§집에 있는|걷는|집에서 해 먹는|지금 열심히 하는|솔직하게 말하는§나가느니|버스 기다리느니|외식하느니|나중에 후회하느니|척하느니",
+"{0}에 대해 어떻게 생각해요?§시드니로 이사 가는 거|새 매니저|이 옷|서핑 배우는 거|제 계획",
+"{1} {0} 주실 수 있어요?§주소 보내|이것 좀 봐|좀 도와|다시 말해|다시 전화해§시간 될 때|오늘 이따가|가능하면|오늘 밤까지|점심 먹고",
+"{1} {0} 찾고 있어요.§일을|방을|헬스장을|댄스 스튜디오를|중고차를§시내 근처|주 300 이하인|너무 멀지 않은|평이 좋은|해변 가까운",
+"전에 {0} 적이 없어요.§시드니에 가 본|서핑해 본|좌측 운전해 본|캥거루를 본|수업을 해 본",
+"{0} 얼마나 걸려요?§공항까지 가는 데|세금 환급 받는 데|이 춤 배우는 데|차 고치는 데|걸어가는 데",
+"{0} 말해 줘요.§뭐 필요하면|시간 되면|계획이 바뀌면|너무 많으면|같이 가고 싶으면",
+"예전엔 {0} 지금은 {1}.§사무실에서 일했는데|타이베이에 살았는데|달리기를 싫어했는데|수줍음이 많았는데|늦잠을 잤는데§매일 춤춰요|호주에 있어요|정말 좋아해요|모르는 사람과도 얘기해요|6시에 일어나요",
+"{0}에 달렸어요.§날씨|가격|몇 시에 끝나는지|누가 오는지|사장님",
+"{0} 적 있어요?§대만에 가 본|버블티 마셔 본|농장에서 일해 본|혼자 살아 본|사람들 앞에서 춤춰 본",
+"{1} {0} 생각 중이에요.§이사할까|이직할까|차를 살까|여행 갈까|수업을 열까§다음 달에|곧|크리스마스 지나고|올해|봄에",
+"그거 {0}.§완전 좋네요|좀 위험해 보이네요|비싸 보이네요|재밌겠네요|힘들겠네요",
+"제일 좋은 건 {0}.§사람들이에요|무료라는 거예요|어디서든 할 수 있다는 거예요|경치예요|아무도 안 서두른다는 거예요",
+"나라면 {0}.§월급 올려 달라고 할 거예요|그냥 해 볼 거예요|그 일 받을 거예요|하룻밤 자고 생각할 거예요|그녀한테 사실대로 말할 거예요",
+"{1} {0} 수 있으면 좋겠어요.§더 오래 있을|영어를 유창하게 할|가족을 볼|하루 쉴|돌아갈§올해|지금|더 자주|언젠가|다시",
+"{0} 게 아니라, 그냥 {1}.§싫은|화난|게으른|나쁜|상관없는§피곤해서 그래요|시간이 필요해서 그래요|너무 비싸서 그래요|약속이 있어서 그래요|아직 준비가 안 돼서 그래요",
+"{0}도 될까요?§여기 앉아|창문 열어|같이 껴|사진 찍어|뭐 하나 물어봐",
+"{0} 익숙해요.§일찍 일하는 데|이런 더위에|혼자 사는 데|매운 음식에|좌측 운전에",
+"{0} 바로 {1}.§집에 도착하자마자|일 끝나자마자|월급 받자마자|착륙하자마자|비 그치자마자§전화할게요|알려 줄게요|보낼게요|표 예매할게요|돈 갚을게요",
+"제 말은, {0}.§시간이 더 필요하다는 거예요|잘돼서 저도 기쁘다는 거예요|돈 문제가 아니라는 거예요|당신은 잘못한 게 없다는 거예요|간단하게 하자는 거예요",
+"{0} 걸 그랬어요.§더 일찍 나올|먼저 물어볼|겉옷 챙길|돈 더 모을|네 말 들을",
+"{0}도 돼요.§돈 안 갚아|지금 결정 안 해|사과 안 해|완벽하지 않아|혼자 다 안 해",
+"알고 보니 {0}.§가게가 문을 닫았더라고요|그 사람 말이 맞았어요|무료였어요|제가 날짜를 잘못 알았어요|그녀도 대만 사람이었어요",
+"무슨 일이 있어도 {0}.§포기하지 마|전화해|내가 네 편이야|계속 춤춰|우리가 방법을 찾을 거야",
+"{0} 정말 기뻐요.§와 줘서|우리가 만나서|잘 풀려서|여기로 이사 와서|그렇게 말해 줘서",
+"{1} {0} 어때요?§만나는 거|저녁 먹는 거|바다 가는 거|같이 연습하는 거|더치페이하는 거§다음 주에|내일|이번엔|토요일에|이따가"],
+"vi":[
+"Tôi muốn {0} {1}.§về nhà|đi mua cà phê|nghỉ một chút|đi xem phim|gọi cho mẹ§tối nay|ngay bây giờ|cuối tuần này|sau giờ làm|lát nữa",
+"Tôi sẽ {0} {1}.§đi tập gym|đi mua sắm một chút|dọn phòng|nấu bữa tối|tập nhảy§ngày mai|tối nay|chút nữa|vào Chủ nhật|trước giờ làm",
+"Bạn có muốn {0} {1} không?§đi ăn trưa|đi chơi|đi dạo|xem gì đó|qua chỗ mình§lát nữa|thứ Sáu này|sau giờ học|tối nay|hôm nào đó",
+"Tôi {0} {1}.§làm việc nhiều|đang học tiếng Anh|thấy mệt|đang tiết kiệm tiền|ngủ muộn§dạo này|suốt cả tuần|từ thứ Hai đến giờ|một thời gian rồi|mấy hôm nay",
+"{1} có {0} ở đâu?§hiệu thuốc|quán cà phê ngon|cây ATM|trạm xe buýt|nhà vệ sinh§quanh đây|gần bãi biển|trong thị trấn|gần đây|trên con đường này",
+"Xin lỗi, {0}.§tôi nghe không rõ|tôi quên tên bạn rồi|tôi sẽ đến muộn|tôi không có ý đó|tôi không đến được",
+"Tôi thấy {0} {1}.§chỗ này|công việc mới|ý tưởng của anh ấy|thời tiết ở đây|bài hát này§khá ổn|hơi quá|tốt hơn nhiều|hơi chán|bị đánh giá thấp",
+"Thật khó {0} khi {1}.§tập trung|ngủ|thư giãn|tiết kiệm tiền|giữ tinh thần tích cực§bạn mệt|trời nóng thế này|mọi người đều đang nói chuyện|bạn làm ca đêm|tiền thuê nhà cao như vậy",
+"Tôi không chắc có thể {0} {1} không.§đến kịp|làm xong|có mặt|giúp|đến§đúng giờ|hôm nay|tuần này|trước thứ Sáu|tối nay",
+"Vấn đề là {0}.§tôi không có xe|tôi chưa làm việc này bao giờ|xa quá|visa của tôi sắp hết hạn|tôi ăn rồi",
+"Tôi thà {0} còn hơn {1}.§ở nhà|đi bộ|nấu ăn ở nhà|cố gắng ngay bây giờ|nói thẳng§đi ra ngoài|chờ xe buýt|ăn ngoài|sau này hối hận|giả vờ",
+"Bạn nghĩ sao về {0}?§việc chuyển đến Sydney|quản lý mới|bộ đồ này|việc học lướt sóng|kế hoạch của tôi",
+"{1}, bạn có thể {0} không?§gửi địa chỉ cho tôi|xem giúp tôi cái này|giúp tôi một tay|nói lại lần nữa|gọi lại cho tôi§khi nào rảnh|chiều nay|nếu được|trước tối nay|sau bữa trưa",
+"Tôi đang tìm {0} {1}.§một công việc|một phòng|một phòng gym|một phòng tập nhảy|một chiếc xe cũ§gần thành phố|dưới 300 một tuần|không quá xa|được đánh giá tốt|gần bãi biển",
+"Tôi chưa bao giờ {0}.§đến Sydney|thử lướt sóng|lái xe bên trái|thấy chuột túi|dạy một lớp",
+"{0} mất bao lâu?§đến sân bay|nhận tiền hoàn thuế|học điệu nhảy này|sửa xe|đi bộ tới đó",
+"Nếu {0} thì báo tôi nhé.§bạn cần gì|bạn rảnh|kế hoạch thay đổi|nhiều quá|bạn muốn đi cùng",
+"Trước đây tôi {0}, nhưng giờ {1}.§làm văn phòng|sống ở Đài Bắc|ghét chạy bộ|nhút nhát|hay ngủ nướng§tôi nhảy mỗi ngày|tôi ở Úc|tôi rất thích|tôi nói chuyện với người lạ|tôi dậy lúc sáu giờ",
+"Còn tùy vào {0}.§thời tiết|giá bao nhiêu|mấy giờ bạn xong|ai sẽ đến|sếp tôi",
+"Bạn đã bao giờ {0} chưa?§đến Đài Loan|uống trà sữa trân châu|làm ở nông trại|sống một mình|nhảy trước đám đông",
+"Tôi đang tính {0} {1}.§chuyển nhà|đổi việc|mua xe|đi du lịch|mở một lớp học§tháng sau|sớm thôi|sau Giáng sinh|năm nay|vào mùa xuân",
+"Nghe có vẻ {0}.§tuyệt quá|hơi mạo hiểm|đắt|vui|mệt",
+"Điều tuyệt nhất là {0}.§con người ở đây|nó miễn phí|làm ở đâu cũng được|phong cảnh|không ai vội vàng",
+"Nếu tôi là bạn, tôi sẽ {0}.§xin tăng lương|cứ làm thôi|nhận việc đó|để mai tính|nói thật với cô ấy",
+"Ước gì tôi có thể {0} {1}.§ở lại lâu hơn|nói tiếng Anh trôi chảy|gặp gia đình|nghỉ một ngày|quay về§năm nay|ngay bây giờ|thường xuyên hơn|một ngày nào đó|lần nữa",
+"Không phải {0}, chỉ là {1}.§tôi không thích|tôi giận|tôi lười|nó dở|tôi không quan tâm§tôi mệt|tôi cần thời gian|nó đắt quá|tôi có hẹn rồi|tôi chưa sẵn sàng",
+"Bạn có phiền nếu tôi {0} không?§ngồi đây|mở cửa sổ|tham gia cùng|chụp một tấm ảnh|hỏi bạn một chuyện",
+"Tôi quen với {0} rồi.§việc đi làm sớm|cái nóng này|việc sống một mình|đồ ăn cay|việc lái xe bên trái",
+"Ngay khi {0}, tôi sẽ {1}.§về đến nhà|tan làm|nhận lương|hạ cánh|tạnh mưa§gọi cho bạn|báo bạn|gửi đi|đặt vé|trả tiền bạn",
+"Ý tôi là {0}.§chúng ta cần thêm thời gian|tôi mừng cho bạn|vấn đề không phải là tiền|bạn không làm gì sai|cứ đơn giản thôi",
+"Lẽ ra tôi nên {0}.§đi sớm hơn|hỏi trước|mang áo khoác|tiết kiệm nhiều hơn|nghe lời bạn",
+"Bạn không cần phải {0}.§trả tiền tôi|quyết định ngay|xin lỗi|hoàn hảo|gánh một mình",
+"Hóa ra {0}.§cửa hàng đóng cửa|anh ấy đúng|nó miễn phí|tôi nhầm ngày|cô ấy cũng là người Đài Loan",
+"Dù có chuyện gì, {0}.§đừng bỏ cuộc|gọi cho tôi|tôi luôn ủng hộ bạn|cứ tiếp tục nhảy|chúng ta sẽ tìm ra cách",
+"Tôi rất vui vì {0}.§bạn đã đến|chúng ta đã gặp nhau|mọi chuyện ổn thỏa|tôi đã chuyển đến đây|bạn nói vậy",
+"Hay là mình {0} {1}?§gặp nhau|ăn tối|đi biển|tập cùng nhau|chia tiền§tuần sau|ngày mai|lần này|thứ Bảy|lát nữa"],
+"es":[
+"Quiero {0} {1}.§ir a casa|tomar un café|tomar un descanso|ver una película|llamar a mi mamá§esta noche|ahora mismo|este fin de semana|después del trabajo|más tarde",
+"Voy a {0} {1}.§ir al gimnasio|hacer unas compras|limpiar mi cuarto|hacer la cena|practicar baile§mañana|esta noche|en un rato|el domingo|antes del trabajo",
+"¿Quieres {0} {1}?§ir a comer|salir|dar un paseo|ver algo|venir a mi casa§más tarde|este viernes|después de clase|esta noche|algún día",
+"He estado {0} {1}.§trabajando mucho|aprendiendo inglés|muy cansado|ahorrando dinero|durmiendo tarde§últimamente|toda la semana|desde el lunes|desde hace un tiempo|estos días",
+"¿Dónde puedo encontrar {0} {1}?§una farmacia|un buen café|un cajero automático|la parada del autobús|un baño§por aquí|cerca de la playa|en el centro|cerca|en esta calle",
+"Perdón, {0}.§no te escuché bien|olvidé tu nombre|voy a llegar tarde|no quise decir eso|no puedo ir",
+"Creo que {0} es {1}.§este lugar|el nuevo trabajo|su plan|el clima aquí|este tema§bastante bueno|un poco exagerado|mucho mejor|algo aburrido|subestimado",
+"Es difícil {0} cuando {1}.§concentrarse|dormir|relajarse|ahorrar|mantenerse positivo§estás cansado|hace tanto calor|todos están hablando|trabajas de noche|el alquiler es tan caro",
+"No sé si puedo {0} {1}.§llegar|terminarlo|estar ahí|ayudar|ir§a tiempo|hoy|esta semana|para el viernes|esta noche",
+"Lo que pasa es que {0}.§no tengo auto|nunca he hecho esto|está muy lejos|mi visa vence pronto|ya comí",
+"Prefiero {0} que {1}.§quedarme en casa|caminar|cocinar en casa|esforzarme ahora|decirlo directo§salir|esperar el autobús|comer fuera|arrepentirme después|fingir",
+"¿Qué piensas de {0}?§mudarme a Sídney|el nuevo jefe|este outfit|aprender a surfear|mi plan",
+"¿Podrías {0} {1}?§mandarme la dirección|revisar esto|echarme una mano|repetir eso|devolverme la llamada§cuando puedas|más tarde hoy|si puedes|antes de esta noche|después del almuerzo",
+"Busco {0} {1}.§un trabajo|un cuarto|un gimnasio|un estudio de baile|un auto usado§cerca del centro|de menos de 300 por semana|que no esté muy lejos|con buenas reseñas|cerca de la playa",
+"Nunca he {0}.§ido a Sídney|probado el surf|manejado por la izquierda|visto un canguro|dado una clase",
+"¿Cuánto se tarda en {0}?§llegar al aeropuerto|recibir la devolución de impuestos|aprender este baile|arreglar el auto|ir caminando",
+"Avísame si {0}.§necesitas algo|estás libre|cambian los planes|es demasiado|quieres venir",
+"Antes {0}, pero ahora {1}.§trabajaba en una oficina|vivía en Taipéi|odiaba correr|era tímido|dormía hasta tarde§bailo todos los días|estoy en Australia|me encanta|hablo con desconocidos|me levanto a las seis",
+"Depende {0}.§del clima|de cuánto cuesta|de a qué hora terminas|de quién viene|de mi jefe",
+"¿Alguna vez has {0}?§ido a Taiwán|probado el bubble tea|trabajado en una granja|vivido solo|bailado en público",
+"Estoy pensando en {0} {1}.§mudarme|cambiar de trabajo|comprar un auto|hacer un viaje|empezar una clase§el próximo mes|pronto|después de Navidad|este año|en primavera",
+"Suena {0}.§genial|un poco arriesgado|caro|divertido|agotador",
+"Lo mejor es {0}.§la gente|que es gratis|que puedes hacerlo en cualquier lugar|la vista|que nadie tiene prisa",
+"Yo que tú, {0}.§pediría un aumento|lo intentaría|aceptaría el trabajo|lo pensaría con calma|le diría la verdad",
+"Ojalá pudiera {0} {1}.§quedarme más tiempo|hablar inglés con fluidez|ver a mi familia|tomarme un día libre|volver§este año|ahora mismo|más seguido|algún día|otra vez",
+"No es que {0}, es que {1}.§no me guste|esté enojado|sea flojo|sea malo|no me importe§estoy cansado|necesito tiempo|es muy caro|tengo planes|no estoy listo",
+"¿Te importa si {0}?§me siento aquí|abro la ventana|me uno|tomo una foto|te pregunto algo",
+"Estoy acostumbrado a {0}.§trabajar temprano|este calor|vivir solo|la comida picante|manejar por la izquierda",
+"En cuanto {0}, {1}.§llegue a casa|salga del trabajo|me paguen|aterrice|deje de llover§te llamo|te aviso|lo envío|compro los boletos|te devuelvo el dinero",
+"Lo que quiero decir es que {0}.§necesitamos más tiempo|me alegro por ti|no se trata del dinero|no hiciste nada malo|hagámoslo simple",
+"Debí {0}.§salir antes|preguntar primero|traer una chaqueta|ahorrar más|hacerte caso",
+"No tienes que {0}.§devolverme el dinero|decidir ahora|pedir perdón|ser perfecto|hacerlo solo",
+"Resulta que {0}.§la tienda estaba cerrada|él tenía razón|era gratis|me equivoqué de fecha|ella también es de Taiwán",
+"Pase lo que pase, {0}.§no te rindas|llámame|cuentas conmigo|sigue bailando|lo vamos a resolver",
+"Me alegra mucho que {0}.§hayas venido|nos hayamos conocido|todo haya salido bien|me haya mudado aquí|lo digas",
+"¿Qué tal si {0} {1}?§nos vemos|cenamos|vamos a la playa|practicamos juntos|dividimos la cuenta§la próxima semana|mañana|esta vez|el sábado|después de esto"]
+};
+
+let LANG="zh-TW",T=UI["zh-TW"];
+const TRC={};
+// 某個母框在目前母語的模板與選項
+function tr(f){
+  if(LANG==="zh-TW")return{t:f.zh,s:f.slots.map(s=>s.map(o=>o.zh))};
+  const k=LANG+f.id;if(TRC[k])return TRC[k];
+  const raw=(FR[LANG]||[])[f.id];if(!raw)return{t:f.zh,s:f.slots.map(s=>s.map(o=>o.zh))};
+  const [t,...sl]=raw.split("§");return TRC[k]={t,s:sl.map(x=>x.split("|"))};
+}
+const nat=(f,i,j)=>tr(f).s[i][j];
+const cap=s=>(LANG==="vi"||LANG==="es")?s.replace(/^([¿¡]?)(\p{Ll})/u,(m,a,b)=>a+b.toUpperCase()):s;
+const boxName=b=>`${T.boxN(b)}・${T.boxes[b-1]}`;
+function guessLang(){const n=(navigator.language||"").toLowerCase();if(/^zh-(cn|sg|hans)/.test(n))return"zh-CN";if(n.startsWith("zh"))return"zh-TW";for(const k of["ja","ko","vi","es"])if(n.startsWith(k))return k;return"zh-TW"}
+function setLang(l){LANG=UI[l]?l:"zh-TW";T=UI[LANG];document.documentElement.lang=LANG;document.title=T.title;
+  document.querySelectorAll("[data-i]").forEach(e=>{e.textContent=T[e.dataset.i]});
+  document.querySelectorAll("[data-l]").forEach(e=>{e.textContent=T.legend[+e.dataset.l]});
+  [...$("voiceSel").options].forEach((o,i)=>o.textContent=T.voices[i]);[...$("rateSel").options].forEach((o,i)=>o.textContent=T.rates[i]);
+  $("quitBtn").setAttribute("aria-label",T.quit);$("langSel").value=LANG;}
+
+
+// ---------- 存檔（只存在這台瀏覽器） ----------
+const SKEY="frame-bricks-v1";
+let S={xp:0,days:{},streak:0,lastDay:"",goal:200,auto:true,frames:{},bestCombo:0,voice:"buttery"};
+try{const s=JSON.parse(localStorage.getItem(SKEY)||"null");if(s)S=Object.assign(S,s)}catch(e){}
+if(![100,200,350,500].includes(S.goal))S.goal=200;
+if(!S.lang)S.lang=null;
+function save(){try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}}
+const dkey=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
+const today=()=>dkey(Date.now());
+function streakNow(){const y=dkey(Date.now()-864e5);return(S.lastDay===today()||S.lastDay===y)?S.streak:0}
+const level=xp=>Math.floor(Math.sqrt(xp/40))+1;
+const lvlXp=l=>40*(l-1)*(l-1);
+
+// ---------- 小工具 ----------
+const $=id=>document.getElementById(id);
+const rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fill=(f,ch,lang)=>lang==="zh"?cap(tr(f).t.replace(/\{(\d)\}/g,(m,i)=>tr(f).s[i][ch[i]])):f.en.replace(/\{(\d)\}/g,(m,i)=>f.slots[i][ch[i]].en);
+const parts=f=>f.en.split(/(\{\d\})/).filter(Boolean);
+const randChoice=f=>f.slots.map(s=>rnd(s.length));
+
+// ---------- 聲音 ----------
+let AC=null;
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+function tone(f,d,type="sine",v=.15,when=0){const a=ac();if(!a)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d)}
+const sfx={snap(){tone(1800,.04,"square",.06);tone(600,.06,"triangle",.12,.01)},
+ good(c){const b=523*Math.pow(1.06,Math.min(c,12));tone(b,.12,"triangle",.14);tone(b*1.5,.18,"triangle",.12,.08)},
+ bad(){tone(180,.25,"sawtooth",.08)},
+ win(){[523,659,784,1046].forEach((f,i)=>tone(f,.25,"triangle",.12,i*.1))}};
+
+// ---------- 朗讀 / 聽寫（Claude 能力，沒有就退回瀏覽器） ----------
+let TTS=null,DICT=null;
+if(window.claude&&window.claude.use){
+  window.claude.use("tts").then(t=>{TTS=t}).catch(()=>{});
+  window.claude.use("dictation").then(d=>{DICT=d;if(d)wireDict(d)}).catch(()=>{});
+}else{
+  // 獨立網頁版：用瀏覽器內建語音辨識（iPhone Safari / Chrome）
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  if(SR){const L={p:[],f:[],s:[]};let rec=null;
+    const emit=(k,v)=>L[k].forEach(fn=>fn(v));
+    DICT={onPartial:f=>L.p.push(f),onFinal:f=>L.f.push(f),onState:f=>L.s.push(f),
+      start(){return new Promise((res,rej)=>{try{rec=new SR();rec.lang="en-US";rec.interimResults=true;rec.continuous=false;
+        rec.onstart=()=>{emit("s",{state:"listening"});res()};
+        rec.onresult=e=>{let fin="",par="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else par+=r[0].transcript}
+          if(fin)emit("f",{text:fin.trim()});else if(par)emit("p",{text:par.trim()})};
+        rec.onerror=e=>{const c=e.error==="not-allowed"||e.error==="service-not-allowed"?"not_granted":e.error;rej({code:c})};
+        rec.onend=()=>emit("s",{state:"idle"});rec.start()}catch(e){rej(e)}})},
+      stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()}};
+    wireDict(DICT)}
+}
+// 朗讀：Claude 聲音優先；被下一句蓋掉時不要退回瀏覽器（以前會重唸舊句、互相打斷）
+let SAYN=0,TTS_OFF=false;
+function say(text){
+  const n=++SAYN;
+  if(TTS&&!TTS_OFF){TTS.speak(text,{language:"en",rate:S.rate||.95,voice:S.voice||"buttery"}).catch(e=>{
+      const c=e&&e.code;if(c==="not_granted"||c==="unavailable"||c==="unsupported")TTS_OFF=true;
+      if(n===SAYN&&c!=="viewer_stopped"&&c!=="replaced"&&c!=="interrupted"&&c!=="aborted")browserSay(text)});return}
+  browserSay(text);
+}
+// iPad / iPhone：第一次點畫面時先「解鎖」瀏覽器語音，之後自動唸才不會被擋
+let VOICE_UNLOCKED=false;
+function unlockVoice(){if(VOICE_UNLOCKED)return;VOICE_UNLOCKED=true;ac();try{if(window.speechSynthesis){const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}}catch(e){}}
+document.addEventListener("pointerdown",unlockVoice,{capture:true});document.addEventListener("touchend",unlockVoice,{capture:true});
+let BV=null;
+function bestVoice(){if(BV)return BV;const vs=(speechSynthesis.getVoices()||[]).filter(v=>/^en[-_]/i.test(v.lang));if(!vs.length)return null;
+  const pref=[/premium/i,/enhanced/i,/natural/i,/Google US English/i,/Samantha/i,/Ava/i,/Karen/i,/Daniel/i,/Google/i];
+  for(const r of pref){const v=vs.find(v=>r.test(v.name)&&!/Albert|Bad News|Bells|Boing|Bubbles|Cellos|Good News|Jester|Organ|Superstar|Trinoids|Whisper|Wobble|Zarvox|Grandma|Grandpa|Fred|Junior|Ralph|Kathy/i.test(v.name));if(v)return BV=v}
+  return BV=vs.find(v=>v.lang==="en-US")||vs[0]}
+try{speechSynthesis.onvoiceschanged=()=>{BV=null}}catch(e){}
+let BSN=0;
+function browserSay(text){try{const ss=window.speechSynthesis;if(!ss)return;const my=++BSN;
+  const go=()=>{if(my!==BSN)return;const u=new SpeechSynthesisUtterance(text);u.onstart=()=>{if(my!==BSN)ss.cancel()};u.lang="en-US";u.rate=(S.rate||.95)*.97;const v=bestVoice();if(v)u.voice=v;try{ss.resume()}catch(e){}ss.speak(u)};
+  // Safari/Chrome：cancel 之後馬上 speak 有時會整句被吃掉，所以正在唸時先停、隔一下再唸
+  if(ss.speaking||ss.pending){ss.cancel();setTimeout(go,80)}else go()}catch(e){}}
+
+// ---------- 比對口說 / 打字 ----------
+function norm(s){s=" "+s.toLowerCase().replace(/[’‘]/g,"'")+" ";
+  s=s.replace(/can't/g,"can not").replace(/won't/g,"will not").replace(/n't/g," not").replace(/'re/g," are").replace(/'m/g," am").replace(/'ve/g," have").replace(/'ll/g," will").replace(/'d/g," would").replace(/'s/g," is");
+  s=s.replace(/gonna/g,"going to").replace(/wanna/g,"want to").replace(/cafe/g,"café").replace(/[^a-zé0-9 ]/g," ");
+  return s.split(/\s+/).filter(Boolean)}
+function similar(a,b){const x=norm(a),y=norm(b);if(!x.length||!y.length)return 0;const dp=Array(y.length+1).fill(0);
+  for(let i=1;i<=x.length;i++){let prev=0;for(let j=1;j<=y.length;j++){const t=dp[j];dp[j]=x[i-1]===y[j-1]?prev+1:Math.max(dp[j],dp[j-1]);prev=t}}
+  return dp[y.length]/Math.max(x.length,y.length)}
+
+// ---------- 首頁 ----------
+function stageOf(id){return S.frames[id]?S.frames[id].st:-1}
+function renderHome(){
+  const tx=S.days[today()]||0,g=S.goal,p=Math.min(1,tx/g);
+  $("todayXp").textContent=tx;$("goalTxt").textContent=g;
+  const C=2*Math.PI*18;
+  $("ring").innerHTML=`<circle cx="22" cy="22" r="18" fill="none" stroke="var(--plate)" stroke-width="6"/><circle cx="22" cy="22" r="18" fill="none" stroke="${p>=1?"var(--good)":"var(--b2)"}" stroke-width="6" stroke-linecap="round" stroke-dasharray="${C*p} ${C}" transform="rotate(-90 22 22)"/>`;
+  $("streak").textContent=streakNow();
+  const L=level(S.xp);$("lvl").textContent=L;$("lvlTxt").textContent=T.lvlNext(lvlXp(L+1)-S.xp);
+  const learned=FRAMES.filter(f=>S.frames[f.id]).length,due=dueFrames().length;
+  const plan=buildPlan();
+  $("goTitle").textContent=learned?T.again:T.start1;
+  $("goSub").textContent=[plan.nw.length?T.newN(plan.nw.length):"",plan.rv.length?T.revN(plan.rv.length):""].filter(Boolean).join(" + ")+"・"+T.mins;
+  $("goHint").textContent=learned===0?T.hint0:tx<g?T.hintGoal(g-tx,streakNow(),due):T.hintDone(learned,FRAMES.length);
+  let h="";
+  for(let b=1;b<=6;b++){const fs=FRAMES.filter(f=>f.box===b);const got=fs.filter(f=>S.frames[f.id]).length;
+    h+=`<div class="box"><h3>${boxName(b)}<em>${got}/${fs.length}</em></h3><div class="wall">`+
+    fs.map(f=>{const st=stageOf(f.id);return`<button class="brick wb ${st<0?"lock":"st"+Math.max(1,st)}" data-f="${f.id}">${esc(f.en.replace(/\{\d\}/g,"＿"))}</button>`}).join("")+`</div></div>`}
+  $("boxes").innerHTML=h;
+  $("autoSay").checked=S.auto;$("voiceSel").value=S.voice||"buttery";$("rateSel").value=String(S.rate||0.95);$("goalSel").value=String(S.goal);
+}
+$("boxes").addEventListener("click",e=>{const b=e.target.closest("[data-f]");if(b)openTable(FRAMES[+b.dataset.f])});
+$("voiceSel").onchange=e=>{S.voice=e.target.value;save();say("Hi! I'm going to grab a coffee after work.")};
+$("rateSel").onchange=e=>{S.rate=+e.target.value;save();say("Do you want to hang out tonight?")};
+$("tryVoice").onclick=()=>say("I've been learning English lately.");
+$("autoSay").onchange=e=>{S.auto=e.target.checked;save()};
+$("goalSel").onchange=e=>{S.goal=+e.target.value;save();renderHome()};
+let resetArm=0;
+$("resetBtn").onclick=e=>{if(Date.now()-resetArm<3000){S={xp:0,days:{},streak:0,lastDay:"",goal:200,auto:true,frames:{},bestCombo:0,voice:S.voice,lang:S.lang};save();renderHome();e.target.textContent=T.reset;toast(T.resetDone)}else{resetArm=Date.now();e.target.textContent=T.resetConfirm}};
+
+// 替換表（Palmer substitution table）
+function tableHTML(f,ch){
+  return `<div class="sentence" data-sent>${sentenceHTML(f,ch)}</div><div class="zh" data-zh>${esc(fill(f,ch,"zh"))}</div>
+  <div class="row"><button class="listen" data-say>${T.listen}</button></div>
+  <div class="table">${f.slots.map((s,i)=>`<div class="col"><div class="colh">${T.swappable(T.colors[i])}</div>${s.map((o,j)=>`<button class="brick s${i} ${ch[i]===j?"on":""}" data-s="${i}" data-o="${j}">${esc(o.en)}<small>${esc(nat(f,i,j))}</small></button>`).join("")}</div>`).join("")}</div>`;
+}
+function sentenceHTML(f,ch,opt={}){
+  return parts(f).map(p=>{const m=p.match(/\{(\d)\}/);if(!m)return p.trim()?`<span class="txt${/^[.,?!]$/.test(p.trim())?" p":""}">${esc(p.trim())}</span>`:"";const i=+m[1];
+    if(opt.blank&&opt.blank.includes(i))return`<span class="slot s${i}" data-slot="${i}"></span>`;
+    return`<span class="brick s${i} ${opt.pulse===i?"pulse":""} ${opt.snap===i?"snap":""}" data-b="${i}">${esc(f.slots[i][ch[i]].en)}</span>`}).join("");
+}
+function bindTable(root,f,ch,onSwap){
+  // 舞台是共用的：先拆掉上一題的監聽，不然點積木會連上一題一起唸
+  if(root._tbl)root.removeEventListener("click",root._tbl);
+  root.addEventListener("click",root._tbl=e=>{const sb=e.target.closest("[data-say]");if(sb){say(fill(f,ch,"en"));return}
+    const b=e.target.closest("[data-s]");if(!b)return;const i=+b.dataset.s,j=+b.dataset.o;if(ch[i]===j){say(fill(f,ch,"en"));return}
+    ch[i]=j;sfx.snap();root.querySelector("[data-sent]").innerHTML=sentenceHTML(f,ch,{snap:i});root.querySelector("[data-zh]").textContent=fill(f,ch,"zh");
+    root.querySelectorAll(`[data-s="${i}"]`).forEach(x=>x.classList.toggle("on",+x.dataset.o===j));say(fill(f,ch,"en"));onSwap&&onSwap()});
+}
+function openTable(f){
+  const m=document.createElement("div");m.className="modal";const ch=f.slots.map(()=>0);
+  m.innerHTML=`<div class="stage"><div class="kind">${boxName(f.box)}・${S.frames[f.id]?T.collected:T.notLearned}</div><h2 class="prompt">${esc(f.en.replace(/\{\d\}/g,"＿＿"))}</h2>${tableHTML(f,ch)}<div class="row"><button class="btn ghost" data-close>${T.close}</button></div></div>`;
+  m.addEventListener("click",e=>{if(e.target===m||e.target.closest("[data-close]"))m.remove()});
+  bindTable(m.querySelector(".stage"),f,ch);document.body.appendChild(m);
+}
+
+// ---------- 排課 ----------
+const INTERVALS=[0,10*60e3,864e5,3*864e5,7*864e5,16*864e5];
+function dueFrames(){const n=Date.now();return FRAMES.filter(f=>S.frames[f.id]&&S.frames[f.id].due<=n).sort((a,b)=>S.frames[a.id].due-S.frames[b.id].due)}
+function buildPlan(){
+  let rv=dueFrames().slice(0,2);const fresh=FRAMES.filter(f=>!S.frames[f.id]);
+  let nw=fresh.slice(0,rv.length>=2?1:2);
+  if(rv.length+nw.length<3){const extra=FRAMES.filter(f=>S.frames[f.id]&&!rv.includes(f)).sort((a,b)=>S.frames[a.id].st-S.frames[b.id].st||S.frames[a.id].due-S.frames[b.id].due);rv=rv.concat(extra.slice(0,3-rv.length-nw.length))}
+  return{rv,nw};
+}
+
+// ---------- 遊戲 ----------
+let G=null;
+function start(){
+  ac();const{rv,nw}=buildPlan();const cards=[];
+  nw.forEach(f=>{cards.push({t:"intro",f},{t:"build",f})});
+  rv.forEach(f=>cards.push({t:Math.random()<.5?"build":"swap",f}));
+  nw.forEach(f=>cards.push({t:"swap",f}));
+  rv.forEach(f=>cards.push({t:"build",f}));
+  const sp=shuffle(rv.concat(nw)).slice(0,2);sp.forEach(f=>cards.push({t:"speak",f}));
+  // 避免同一題型連續太多：把 review 的 build 換成 swap 若前一張也是 build
+  for(let i=1;i<cards.length;i++)if(cards[i].t==="build"&&cards[i-1].t==="build"&&cards[i].f!==cards[i-1].f&&S.frames[cards[i].f.id])cards[i].t="swap";
+  G={cards,i:0,combo:0,best:0,xp:0,right:0,total:0,res:{},nw:nw.map(f=>f.id),lvl0:level(S.xp)};
+  $("home").hidden=true;$("done").hidden=true;$("play").hidden=false;window.scrollTo(0,0);
+  next(true);
+}
+$("goBtn").onclick=start;
+$("quitBtn").onclick=()=>{if(G&&G.xp>0)endSession(true);else home()};
+function home(){G=null;hideSheet();$("play").hidden=true;$("done").hidden=true;$("home").hidden=false;renderHome();window.scrollTo(0,0)}
+
+function next(first){
+  hideSheet();if(!first)G.i++;
+  $("progBar").style.width=(G.i/G.cards.length*100)+"%";
+  if(G.i>=G.cards.length){endSession();return}
+  const c=G.cards[G.i];const st=$("stage");st.innerHTML="";st.classList.remove("shake");
+  ({intro:cardIntro,build:cardBuild,swap:cardSwap,speak:cardSpeak})[c.t](c.f,st);
+  renderCombo();
+}
+function mark(f,ok){G.total++;if(ok)G.right++;if(G.res[f.id]===undefined)G.res[f.id]=true;if(!ok)G.res[f.id]=false}
+function gain(base,el){
+  G.combo++;G.best=Math.max(G.best,G.combo);
+  const mult=1+Math.min(4,Math.floor(G.combo/3))*.5;const v=Math.round(base*mult);
+  G.xp+=v;addXp(v);sfx.good(G.combo);renderCombo(true);
+  if(el){const r=el.getBoundingClientRect();const d=document.createElement("div");d.className="float";d.textContent="+"+v;d.style.left=(r.left+r.width/2-20)+"px";d.style.top=(r.top-10)+"px";document.body.appendChild(d);setTimeout(()=>d.remove(),1000)}
+  return v;
+}
+function miss(){G.combo=0;sfx.bad();renderCombo()}
+function renderCombo(hot){const c=$("combo");const m=1+Math.min(4,Math.floor(G.combo/3))*.5;c.textContent=G.combo>=2?`${T.combo} ${G.combo}${m>1?" ×"+m:""}`:"";if(hot&&G.combo>=2){c.classList.remove("hot");void c.offsetWidth;c.classList.add("hot")}}
+function addXp(v){const t=today();if(S.lastDay!==t){S.streak=(S.lastDay===dkey(Date.now()-864e5))?S.streak+1:1;S.lastDay=t}S.days[t]=(S.days[t]||0)+v;S.xp+=v;save()}
+
+// 回饋條
+let sheetNext=null,sheetText="";
+function showSheet(ok,h,p,say_){const s=$("sheet");s.classList.toggle("bad",!ok);$("shH").textContent=h;$("shP").textContent=p||"";sheetText=say_||"";$("shSay").hidden=!say_;s.classList.add("show");sheetNext=()=>next();setTimeout(()=>$("shNext").focus(),50);if(ok&&say_&&S.auto)say(say_)}
+function hideSheet(){$("sheet").classList.remove("show");sheetNext=null}
+$("shNext").onclick=()=>sheetNext&&sheetNext();
+$("shSay").onclick=()=>sheetText&&say(sheetText);
+document.addEventListener("keydown",e=>{
+  if(e.target.tagName==="INPUT")return;
+  if(e.key==="Enter"&&sheetNext){e.preventDefault();sheetNext();return}
+  const n=+e.key;if(n>=1&&n<=9){const b=document.querySelector(`#stage [data-k="${n}"]`);if(b&&!$("sheet").classList.contains("show"))b.click()}
+});
+
+// 1) 新母框：玩替換表
+function cardIntro(f,st){
+  const ch=randChoice(f);let swaps=0;const need=3;
+  st.innerHTML=`<div class="kind">${T.kIntro}</div><h2 class="prompt">${esc(f.en.replace(/\{\d\}/g,"＿＿"))}</h2>${tableHTML(f,ch)}
+  <div class="row"><button class="btn" id="introGo" disabled>${T.introNeed(need)}</button></div>`;
+  const go=st.querySelector("#introGo");
+  bindTable(st,f,ch,()=>{swaps++;if(swaps>=need){go.disabled=false;go.textContent=T.introGo}else go.textContent=T.introMore(need-swaps)});
+  go.onclick=()=>{if(!S.frames[f.id]){S.frames[f.id]={st:0,due:Date.now()};save()}sfx.win();next()};
+  say(fill(f,ch,"en"));
+}
+
+// 2) 拼句：看中文，把積木拼上去
+function cardBuild(f,st){
+  const ch=randChoice(f);const n=f.slots.length;
+  let tray=[];f.slots.forEach((s,i)=>{tray.push({s:i,o:ch[i]});const others=shuffle(s.map((_,j)=>j).filter(j=>j!==ch[i])).slice(0,n===1?3:(n===2?2:1));others.forEach(o=>tray.push({s:i,o}))});
+  tray=shuffle(tray).map((t,k)=>({...t,k}));const placed=Array(n).fill(null);
+  st.innerHTML=`<div class="kind">${T.kBuild}</div><h2 class="prompt">${esc(fill(f,ch,"zh"))}</h2>
+   <div class="sentence" id="bs"></div><div class="tray" id="tray">${tray.map((t,idx)=>`<button class="brick s${t.s}" data-t="${t.k}" data-k="${idx+1}">${esc(f.slots[t.s][t.o].en)}<span class="key">${idx+1}</span></button>`).join("")}</div>`;
+  const bs=st.querySelector("#bs");
+  function draw(snapI){
+    bs.innerHTML=parts(f).map(p=>{const m=p.match(/\{(\d)\}/);if(!m)return p.trim()?`<span class="txt${/^[.,?!]$/.test(p.trim())?" p":""}">${esc(p.trim())}</span>`:"";const i=+m[1];const t=placed[i];
+      return t?`<button class="brick s${t.s} ${snapI===i?"snap":""}" data-p="${i}">${esc(f.slots[t.s][t.o].en)}</button>`:`<span class="slot s${i}"></span>`}).join("");
+    st.querySelectorAll("#tray [data-t]").forEach(b=>b.classList.toggle("used",placed.some(p=>p&&p.k===+b.dataset.t)));
+  }
+  draw();
+  bs.onclick=e=>{const b=e.target.closest("[data-p]");if(!b||done)return;placed[+b.dataset.p]=null;sfx.snap();draw()};
+  let done=false;
+  st.querySelector("#tray").onclick=e=>{const b=e.target.closest("[data-t]");if(!b||done)return;const t=tray.find(x=>x.k===+b.dataset.t);
+    // 先放進同顏色的空槽，沒有就放第一個空槽
+    let i=placed[t.s]===null?t.s:placed.indexOf(null);if(i<0)return;placed[i]=t;sfx.snap();draw(i);
+    if(placed.every(Boolean)){done=true;const ok=placed.every((p,i)=>f.slots[i][ch[i]].en===f.slots[p.s][p.o].en);const sent=fill(f,ch,"en");
+      setTimeout(()=>{mark(f,ok);if(ok){const v=gain(10,bs);showSheet(true,T.buildOk(v),sent,sent)}else{miss();st.classList.add("shake");showSheet(false,T.wrong,sent,sent);say(sent)}},250)}};
+}
+
+// 3) 閃電替換：句子不動，只換一塊積木，限時
+function cardSwap(f,st){
+  const ch=randChoice(f);const rounds=3;let r=0,okN=0,timer=null;
+  const DUR=f.slots.length===1?6000:7000;
+  st.innerHTML=`<div class="kind">${T.kSwap}</div><div class="sentence" id="ss" style="margin-top:14px">${sentenceHTML(f,ch)}</div>
+   <div class="zh" id="szh">${esc(fill(f,ch,"zh"))}</div><div class="timer"><i id="tbar"></i></div><div class="cue" id="cue"></div><div class="choices" id="chs"></div>`;
+  say(fill(f,ch,"en"));
+  function round(){
+    const i=rnd(f.slots.length);const s=f.slots[i];const target=shuffle(s.map((_,j)=>j).filter(j=>j!==ch[i]))[0];
+    const opts=shuffle([target].concat(shuffle(s.map((_,j)=>j).filter(j=>j!==target)).slice(0,3)));
+    st.querySelector("#ss").innerHTML=sentenceHTML(f,ch,{pulse:i});
+    st.querySelector("#cue").innerHTML=`${esc(T.swapCue(r+1,rounds,T.colors[i]))}<b>${esc(nat(f,i,target))}</b>`;
+    st.querySelector("#chs").innerHTML=opts.map((o,k)=>`<button class="brick s${i}" data-o="${o}" data-k="${k+1}">${esc(s[o].en)}<span class="key">${k+1}</span></button>`).join("");
+    const bar=st.querySelector("#tbar");bar.style.transition="none";bar.style.width="100%";void bar.offsetWidth;bar.style.transition=`width ${DUR}ms linear`;bar.style.width="0%";
+    let answered=false;
+    timer=setTimeout(()=>pick(-1),DUR);
+    st.querySelector("#chs").onclick=e=>{const b=e.target.closest("[data-o]");if(b)pick(+b.dataset.o,b)};
+    function pick(o,btn){if(answered||!st.isConnected)return;answered=true;clearTimeout(timer);bar.style.transition="none";
+      const ok=o===target;const left=parseFloat(getComputedStyle(bar).width)/bar.parentElement.offsetWidth;
+      ch[i]=target;st.querySelector("#ss").innerHTML=sentenceHTML(f,ch,{snap:i});st.querySelector("#szh").textContent=fill(f,ch,"zh");
+      if(ok){okN++;sfx.snap();gain(5+Math.round(left*5),btn);if(S.auto)say(fill(f,ch,"en"))}
+      else{miss();btn&&btn.classList.add("shake");st.querySelectorAll("#chs [data-o]").forEach(x=>{if(+x.dataset.o===target)x.classList.add("pulse")});say(fill(f,ch,"en"))}
+      r++;setTimeout(()=>{if(!st.isConnected)return;if(r<rounds)round();else{const all=okN===rounds;mark(f,all);const sent=fill(f,ch,"en");showSheet(all,all?T.swapAll:T.swapSome(okN,rounds),sent,null)}},ok?800:1600)}
+  }
+  setTimeout(()=>{if(st.isConnected)round()},700);
+}
+
+// 4) 開口說：看中文直接說出英文
+let speakCtx=null;
+function wireDict(d){
+  d.onPartial(({text})=>{if(speakCtx)speakCtx.partial(text)});
+  d.onFinal(({text})=>{if(speakCtx)speakCtx.final(text)});
+  d.onState(({state})=>{if(speakCtx)speakCtx.state(state)});
+}
+function cardSpeak(f,st){
+  const ch=randChoice(f);const target=fill(f,ch,"en");let heard="",live=false,finished=false;
+  const skeleton=f.en.replace(/\{\d\}/g,"＿＿");
+  st.innerHTML=`<div class="kind">${T.kSpeak}</div><h2 class="prompt">${esc(fill(f,ch,"zh"))}</h2>
+   <div class="zh">${T.hintFrame}<span style="font-family:var(--f-display)">${esc(skeleton)}</span></div>
+   <div class="mic" id="micArea">${DICT?`<button class="micbtn" id="mic" aria-label="按下開始說">●</button><div class="heard" id="heard">${T.micIdle}</div>`:""}</div>
+   <div class="typerow"><input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${DICT?T.typeOr:T.typeAfter}"><button class="btn" id="check">${T.submit}</button></div>
+   <div class="row"><button class="linkbtn" id="giveup">${T.giveup}</button></div>`;
+  function finish(text,via){if(finished)return;finished=true;speakCtx=null;const sc=similar(text,target);const ok=sc>=.8;mark(f,ok);
+    if(ok){const v=gain(via==="voice"?15:12,st.querySelector(".prompt"));showSheet(true,sc>.99?T.perfect(v):T.correct(v),target,target)}
+    else{miss();st.classList.add("shake");showSheet(false,text?T.youSaid(text):T.answer,target,target);say(target)}}
+  st.querySelector("#check").onclick=()=>{const v=st.querySelector("#typed").value.trim();if(v)finish(v,"type")};
+  st.querySelector("#typed").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();st.querySelector("#check").click()}};
+  st.querySelector("#giveup").onclick=()=>finish("","none");
+  const mic=st.querySelector("#mic");
+  if(mic){const hd=st.querySelector("#heard");
+    speakCtx={partial:t=>{hd.textContent=(heard+" "+t).trim()},final:t=>{heard=(heard+" "+t).trim();hd.textContent=heard;if(similar(heard,target)>=.8){DICT.stop().catch(()=>{});finish(heard,"voice")}},
+      state:s=>{live=s==="listening";mic.classList.toggle("live",live);mic.textContent=live?"■":"●";if(!live&&heard&&!finished)finish(heard,"voice")}};
+    mic.onclick=()=>{if(live){DICT.stop().catch(()=>{});return}heard="";hd.textContent=T.listening;
+      DICT.start().catch(e=>{hd.textContent=e&&e.code==="not_granted"?T.micDenied:T.micRetry})};
+  }else setTimeout(()=>{const i=st.querySelector("#typed");i&&i.focus()},100);
+}
+
+// ---------- 結算 ----------
+function endSession(early){
+  const now=Date.now();
+  Object.keys(G.res).forEach(id=>{const fr=S.frames[id];if(!fr)return;if(G.res[id]){fr.st=Math.min(5,fr.st+1);fr.due=now+INTERVALS[fr.st]}else{fr.st=Math.max(1,fr.st-1);fr.due=now+5*60e3}});
+  S.bestCombo=Math.max(S.bestCombo||0,G.best);save();
+  if(early){home();return}
+  sfx.win();hideSheet();
+  const tx=S.days[today()]||0,lv=level(S.xp),acc=G.total?Math.round(G.right/G.total*100):0;
+  const learned=FRAMES.filter(f=>S.frames[f.id]).length;
+  const nw=G.nw.map(id=>FRAMES[id]);
+  let combos=nw.reduce((a,f)=>a+f.slots.reduce((m,s)=>m*s.length,1),0);
+  $("play").hidden=true;const d=$("done");d.hidden=false;
+  d.innerHTML=`<div class="done"><div class="kind">${T.doneK}</div><div class="big">+${G.xp}</div><p style="margin:6px 0 0">XP${lv>G.lvl0?"・"+T.lvUp(lv):""}</p>
+   <div class="grid3"><div class="stat"><b>${acc}%</b><span>${T.acc}</span></div><div class="stat"><b>${G.best}</b><span>${T.best}</span></div><div class="stat"><b>${streakNow()}</b><span>${T.streak}</span></div></div>
+   <p>${nw.length?T.doneNew(nw.length,combos,learned,FRAMES.length):T.doneBox(learned,FRAMES.length)}</p>
+   <p class="hint">${tx>=S.goal?T.doneGoal:T.doneLeft(S.goal-tx)}</p>
+   <div class="row"><button class="btn" id="again">${T.again}</button><button class="btn ghost" id="toHome">${T.home}</button></div></div>`;
+  $("again").onclick=start;$("toHome").onclick=home;$("again").focus();
+  if(lv>G.lvl0)toast(T.lvlToast(lv));
+  G=null;
+}
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),2200)}
+
+$("langSel").innerHTML=Object.keys(UI).map(k=>`<option value="${k}">${UI[k].name}</option>`).join("");
+$("langSel").onchange=e=>{S.lang=e.target.value;save();setLang(S.lang);renderHome()};
+setLang(S.lang||guessLang());
+renderHome();
+</script>
