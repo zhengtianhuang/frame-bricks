@@ -156,6 +156,29 @@ button.brick:hover{transform:translateY(-2px)} button.brick:active{transform:tra
 .modal .stage{width:100%;max-width:720px;margin:0;border-radius:18px 18px 0 0;max-height:85vh;overflow:auto;padding-bottom:calc(22px + env(safe-area-inset-bottom,0px))}
 @media (max-width:480px){.stats .stat{flex-direction:column;align-items:flex-start;gap:6px}.prompt{font-size:1.25rem}.brick{font-size:.98rem}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* 水泥骨架 */
+#shP{white-space:pre-line}
+.skel{margin-top:22px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px}
+.skhead h3{margin:0;font-size:1.1rem}.skhead p{margin:4px 0 0;color:var(--muted);font-size:.88rem;line-height:1.55}
+.skdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:14px}
+.skday{text-align:left;padding:10px 12px;border-radius:10px;background:var(--plate);color:var(--fg);display:flex;flex-direction:column;gap:2px;border:2px solid transparent}
+.skday b{font-size:.85rem}.skday span{font-size:.78rem;color:var(--muted);line-height:1.35}
+.skday.ok{background:var(--goodbg)}.skday.ok b::after{content:" ✓";color:var(--good)}
+.skday.cur{border-color:var(--b1)}
+.skwords{display:flex;flex-wrap:wrap;gap:5px;margin-top:14px}
+.skw{font-size:.78rem;padding:3px 8px;border-radius:6px;background:var(--plate);color:var(--muted);font-weight:600}
+.skw.l1{background:var(--b2);color:var(--b2fg)}.skw.l2{background:var(--good);color:#fff}
+.skline{flex-wrap:wrap}
+.para{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.pl{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.pe{text-align:left;font-size:1rem;line-height:1.5;color:var(--fg);background:none;padding:0;font-weight:500}
+.pz{color:var(--muted);font-size:.92rem;line-height:1.5}
+.para mark{background:var(--b2);color:var(--b2fg);border-radius:4px;padding:0 3px}
+.spot{font-size:1.08rem;line-height:2.1;margin-bottom:6px;text-align:left}
+.tok{cursor:pointer;border-radius:5px}
+.tok.on{box-shadow:0 0 0 2px var(--b1);background:color-mix(in srgb,var(--b1) 15%,transparent)}
+.tok.hit{background:var(--goodbg);box-shadow:0 0 0 2px var(--good)}.tok.missed{box-shadow:0 0 0 2px var(--bad)}.tok.wrongt{background:var(--badbg);text-decoration:line-through}
+@media (max-width:520px){.pl{grid-template-columns:1fr;gap:2px}}
 </style>
 
 <div class="wrap">
@@ -174,6 +197,7 @@ button.brick:hover{transform:translateY(-2px)} button.brick:active{transform:tra
     </div>
     <button class="go" id="goBtn"><div><h2 id="goTitle">開始一輪</h2><p id="goSub">約 3 分鐘</p></div><span class="arrow">→</span></button>
     <p class="hint" id="goHint"></p>
+    <div id="skelBox" class="skel"></div>
     <div id="boxes"></div>
     <div class="legend">
       <span><i style="background:var(--plate);box-shadow:inset 0 0 0 1.5px var(--line)"></i><b data-l="0"></b></span>
@@ -515,6 +539,9 @@ try{const s=JSON.parse(localStorage.getItem(SKEY)||"null");if(s)S=Object.assign(
 if(![100,200,350,500].includes(S.goal))S.goal=200;
 if(!S.lang)S.lang=null;
 function save(){try{localStorage.setItem(SKEY,JSON.stringify(S))}catch(e){}}
+// 請瀏覽器不要自動清掉存檔（Safari 對久沒開的網站會清），切走/關掉時再存一次
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+addEventListener("pagehide",save);document.addEventListener("visibilitychange",()=>{if(document.hidden)save()});
 const dkey=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
 const today=()=>dkey(Date.now());
 function streakNow(){const y=dkey(Date.now()-864e5);return(S.lastDay===today()||S.lastDay===y)?S.streak:0}
@@ -670,7 +697,7 @@ function start(){
   const sp=shuffle(rv.concat(nw)).slice(0,2);sp.forEach(f=>cards.push({t:"speak",f}));
   // 避免同一題型連續太多：把 review 的 build 換成 swap 若前一張也是 build
   for(let i=1;i<cards.length;i++)if(cards[i].t==="build"&&cards[i-1].t==="build"&&cards[i].f!==cards[i-1].f&&S.frames[cards[i].f.id])cards[i].t="swap";
-  G={cards,i:0,combo:0,best:0,xp:0,right:0,total:0,res:{},nw:nw.map(f=>f.id),lvl0:level(S.xp)};
+  G={cards,i:0,combo:0,best:0,xp:0,right:0,total:0,res:{},st0:{},nw:nw.map(f=>f.id),lvl0:level(S.xp)};
   $("home").hidden=true;$("done").hidden=true;$("play").hidden=false;window.scrollTo(0,0);
   next(true);
 }
@@ -681,12 +708,17 @@ function home(){G=null;hideSheet();$("play").hidden=true;$("done").hidden=true;$
 function next(first){
   hideSheet();if(!first)G.i++;
   $("progBar").style.width=(G.i/G.cards.length*100)+"%";
-  if(G.i>=G.cards.length){endSession();return}
+  if(G.i>=G.cards.length){G.kind==="skel"?endSkel():endSession();return}
   const c=G.cards[G.i];const st=$("stage");st.innerHTML="";st.classList.remove("shake");
-  ({intro:cardIntro,build:cardBuild,swap:cardSwap,speak:cardSpeak})[c.t](c.f,st);
+  const SKC={glue:cardGlue,para:cardPara,spot:cardSpot};
+  if(SKC[c.t])SKC[c.t](c,st);else({intro:cardIntro,build:cardBuild,swap:cardSwap,speak:cardSpeak})[c.t](c.f,st);
   renderCombo();
 }
-function mark(f,ok){G.total++;if(ok)G.right++;if(G.res[f.id]===undefined)G.res[f.id]=true;if(!ok)G.res[f.id]=false}
+function mark(f,ok){G.total++;if(ok)G.right++;if(G.res[f.id]===undefined)G.res[f.id]=true;if(!ok)G.res[f.id]=false;applyRes()}
+// 每答一題就把複習排程寫進存檔（以前要整輪結算才存，中途關掉 App 進度就不見，下次又是同幾句）
+function applyRes(){const now=Date.now();Object.keys(G.res).forEach(id=>{const fr=S.frames[id];if(!fr)return;
+  if(G.st0[id]===undefined)G.st0[id]=fr.st;const st0=G.st0[id];
+  if(G.res[id]){fr.st=Math.min(5,st0+1);fr.due=now+INTERVALS[fr.st]}else{fr.st=Math.max(1,st0-1);fr.due=now+5*60e3}});save()}
 function gain(base,el){
   G.combo++;G.best=Math.max(G.best,G.combo);
   const mult=1+Math.min(4,Math.floor(G.combo/3))*.5;const v=Math.round(base*mult);
@@ -712,6 +744,8 @@ document.addEventListener("keydown",e=>{
 
 // 1) 新母框：玩替換表
 function cardIntro(f,st){
+  // 一看到就算「認識了」，就算這輪沒玩完，下次也會換新的母框
+  if(!S.frames[f.id]){S.frames[f.id]={st:0,due:Date.now()};save()}
   const ch=randChoice(f);let swaps=0;const need=3;
   st.innerHTML=`<div class="kind">${T.kIntro}</div><h2 class="prompt">${esc(f.en.replace(/\{\d\}/g,"＿＿"))}</h2>${tableHTML(f,ch)}
   <div class="row"><button class="btn" id="introGo" disabled>${T.introNeed(need)}</button></div>`;
@@ -803,8 +837,7 @@ function cardSpeak(f,st){
 
 // ---------- 結算 ----------
 function endSession(early){
-  const now=Date.now();
-  Object.keys(G.res).forEach(id=>{const fr=S.frames[id];if(!fr)return;if(G.res[id]){fr.st=Math.min(5,fr.st+1);fr.due=now+INTERVALS[fr.st]}else{fr.st=Math.max(1,fr.st-1);fr.due=now+5*60e3}});
+  applyRes();
   S.bestCombo=Math.max(S.bestCombo||0,G.best);save();
   if(early){home();return}
   sfx.win();hideSheet();
@@ -829,3 +862,199 @@ $("langSel").onchange=e=>{S.lang=e.target.value;save();setLang(S.lang);renderHom
 setLang(S.lang||guessLang());
 renderHome();
 </script>
+<script>
+// ================= 水泥骨架：塔米特（Daniel Tammet）50 詞骨架法 =================
+// 名詞是磚，功能詞是水泥。先把 50 個高頻小詞抓牢，母框和積木才黏得起來。
+// 三個動作：①水泥填空（50 詞骨架）②雙語平行對照猜意思（不查字典）③圈出重複 3 次以上的詞。
+const SK_DAYS=[
+ {t:"連接詞：句子的關節",w:["and","but","because","so","if","when","or","then","than","until"]},
+ {t:"介系詞：位置和時間",w:["to","of","in","on","at","for","with","from","about","after"]},
+ {t:"代名詞和冠詞：誰、哪個",w:["I","you","it","we","they","this","that","the","a","there"]},
+ {t:"疑問詞和助動詞：開口問",w:["what","how","why","who","where","can","will","do","have","not"]},
+ {t:"副詞：語氣和程度",w:["all","some","more","just","very","also","still","really","before","too"]},
+ {t:"總複習＋長一點的故事",w:null},
+ {t:"挑戰：50 詞全部上場",w:null}
+];
+const SK_WORDS=SK_DAYS.slice(0,5).flatMap(d=>d.w);
+const SK_ZH={and:"和、而且",but:"但是",because:"因為",so:"所以",if:"如果",when:"當…的時候",or:"或、不然",then:"然後",than:"比",until:"直到",
+ to:"去、到",of:"…的",in:"在…裡、…之後",on:"在…上、星期幾",at:"在（某點）",for:"為了、持續",with:"和…一起",from:"從、來自",about:"關於",after:"在…之後",
+ I:"我",you:"你",it:"它",we:"我們",they:"他們",this:"這個",that:"那個",the:"那個（特定）",a:"一個",there:"那裡、有",
+ what:"什麼",how:"怎麼、多",why:"為什麼",who:"誰",where:"哪裡",can:"可以、會",will:"將會",do:"做、助動詞",have:"有、已經",not:"不",
+ all:"全部",some:"一些",more:"更多",just:"剛剛、只是",very:"非常",also:"也",still:"還、仍然",really:"真的",before:"之前",too:"太、也"};
+const SK_GROUP=[["and","but","because","so","if","when","or","then","than","until"],["to","of","in","on","at","for","with","from","about","after","before"],
+ ["I","you","it","we","they","this","that","the","a","there"],["what","how","why","who","where"],["can","will","do","have","not"],["all","some","more","just","very","also","still","really","too"]];
+// [答案, 句子（___ 是空格）, 中文, 也說得通所以不能當干擾選項的詞]
+const SK_GLUE=[
+["and","I want to grab a coffee ___ see a movie tonight.","我今晚想買杯咖啡，然後看場電影。"],["and","She dances ___ teaches on Sundays.","她星期天跳舞也教課。"],
+["but","I want to go home, ___ I have to work late.","我想回家，但我得加班。"],["but","It's expensive, ___ the view is amazing.","很貴，但景色超美。"],
+["because","I'm tired ___ I worked all night.","我很累，因為我工作了一整晚。",["so"]],["because","I take the bus ___ I don't have a car.","我搭公車，因為我沒有車。"],
+["so","It's raining, ___ let's stay in.","下雨了，所以我們待在家吧。",["and","then"]],["so","I'm saving money, ___ I cook at home.","我在存錢，所以都在家煮。",["and"]],
+["if","Let me know ___ you're free.","如果你有空跟我說。",["when"]],["if","I can help you ___ you want.","你要的話我可以幫你。",["when"]],
+["when","I was shy ___ I was a kid.","我小時候很害羞。"],["when","Call me ___ you get home.","你到家的時候打給我。",["if","after","until","before"]],
+["or","Do you want tea ___ coffee?","你要茶還是咖啡？"],["or","Hurry up, ___ we'll miss the bus.","快點，不然會錯過公車。"],
+["then","Finish your work first, ___ we can eat.","先把工作做完，然後我們再吃。",["so","and"]],["then","I got home, ___ I fell asleep.","我到家，然後就睡著了。",["and","so"]],
+["than","Walking is faster ___ waiting for the bus.","走路比等公車快。"],["than","I'd rather stay in ___ go out.","我寧願待在家，也不要出門。"],
+["until","Wait here ___ I come back.","在這裡等到我回來。"],["until","I worked ___ midnight.","我工作到半夜。"],
+["to","I want ___ learn English.","我想學英文。"],["to","I'm going ___ the gym.","我要去健身房。"],
+["of","A cup ___ coffee, please.","請給我一杯咖啡。"],["of","Most ___ my friends live in Sydney.","我大部分朋友住雪梨。"],
+["in","I live ___ Melbourne.","我住在墨爾本。"],["in","See you ___ ten minutes.","十分鐘後見。"],
+["on","See you ___ Sunday.","星期天見。"],["on","Put it ___ the table.","把它放在桌上。"],
+["at","Let's meet ___ the bus stop.","我們在公車站碰面。"],["at","I start work ___ 7am.","我早上七點上班。"],
+["for","Thanks ___ your help.","謝謝你的幫忙。"],["for","I've been here ___ two months.","我來這裡兩個月了。"],
+["with","Do you want to come ___ me?","你要跟我一起來嗎？"],["with","Coffee ___ milk, please.","咖啡要加牛奶，謝謝。"],
+["from","I'm ___ Taiwan.","我來自台灣。"],["from","I work ___ 9 to 5.","我從九點工作到五點。"],
+["about","What do you think ___ my plan?","你覺得我的計畫怎麼樣？"],["about","We talked ___ the new job.","我們聊了新工作的事。"],
+["after","Let's grab dinner ___ work.","下班後一起吃晚餐吧。",["before"]],["after","I always feel hungry ___ dancing.","我跳完舞都會很餓。",["before"]],
+["I","___ think this place is pretty good.","我覺得這地方蠻不錯的。",["we","you","they"]],["I","Can ___ ask you something?","我可以問你一件事嗎？",["we"]],
+["you","Do ___ want to hang out?","你要不要出去玩？",["we","they"]],["you","Thank ___ so much.","非常謝謝你。"],
+["it","___'s really hot today.","今天真的好熱。"],["it","I love this song. Play ___ again!","我好愛這首歌，再放一次！",["this","that"]],
+["we","How about ___ meet up tomorrow?","我們明天見個面怎麼樣？",["you","they","I"]],["we","My friend and I? ___ live together.","我和我朋友？我們住在一起。"],
+["they","My parents are great. ___ call me every week.","我爸媽很棒，他們每週都打給我。"],["they","Ask the staff, ___ know.","問店員，他們知道。"],
+["this","___ is my friend, Kee.","這是我朋友 Kee。",["that","it"]],["this","Is ___ seat taken?","這個位子有人坐嗎？",["that","the"]],
+["that","Sorry, I didn't catch ___.","抱歉，我沒聽清楚。",["it","this"]],["that","___'s a good idea!","那是個好主意！",["it","this"]],
+["the","Where is ___ bus stop?","公車站在哪裡？",["a","that","this"]],["the","Close ___ door, please.","請關門。",["that","this"]],
+["a","I'm looking for ___ job.","我在找工作。",["the","that","this"]],["a","Can I get ___ coffee?","我可以點杯咖啡嗎？",["the","that","this"]],
+["there","Is ___ a pharmacy around here?","這附近有藥局嗎？"],["there","I've never been ___ before.","我以前從沒去過那裡。"],
+["what","___ do you think?","你覺得呢？"],["what","___ time is it?","現在幾點？"],
+["how","___ are you doing?","你最近好嗎？"],["how","___ long does it take?","要多久？"],
+["why","___ are you so tired?","你為什麼這麼累？",["how"]],["why","That's ___ I moved here.","這就是我搬來這裡的原因。",["how","where"]],
+["who","___'s coming tonight?","今晚誰會來？"],["who","___ is your boss?","你老闆是誰？"],
+["where","___ can I find a toilet?","哪裡有廁所？"],["where","___ do you live?","你住哪裡？"],
+["can","I ___ speak a little English.","我會說一點英文。"],["can","___ you give me a hand?","你可以幫個忙嗎？",["will"]],
+["will","I ___ call you tomorrow.","我明天會打給你。",["can"]],["will","Don't worry, it ___ be fine.","別擔心，會沒事的。",["can"]],
+["do","___ you want to come?","你要來嗎？"],["do","I ___n't know.","我不知道。"],
+["have","I ___ a car.","我有一台車。"],["have","___ you ever been to Taiwan?","你去過台灣嗎？"],
+["not","I'm ___ sure if I can make it.","我不確定能不能趕到。"],["not","It's ___ that I don't like it.","不是我不喜歡。"],
+["all","I worked ___ week.","我整個禮拜都在工作。"],["all","That's ___ for today.","今天就這樣。"],
+["some","Can I have ___ water?","可以給我一點水嗎？",["more"]],["some","I need ___ help.","我需要一點幫忙。",["more"]],
+["more","Can I have one ___?","我可以再一個嗎？"],["more","I want to save ___ money.","我想多存點錢。",["some"]],
+["just","I ___ got home.","我剛到家。"],["just","Don't think, ___ do it.","別想了，直接做。"],
+["very","Thank you ___ much.","非常謝謝你。"],["very","She's ___ good at dancing.","她非常會跳舞。",["really","too","also","still"]],
+["also","She speaks English and ___ Japanese.","她會說英文，也會說日文。"],["also","I ___ want to try surfing.","我也想試試衝浪。",["really","still","just"]],
+["still","Are you ___ at work?","你還在上班嗎？",["really","also","just"]],["still","It's late, but I'm ___ hungry.","很晚了，但我還是很餓。",["really","very","also","too"]],
+["really","I ___ like this song.","我真的很喜歡這首歌。",["also","still","just"]],["really","Is it ___ free?","真的是免費的嗎？",["just","also","still"]],
+["before","Wash your hands ___ you eat.","吃飯前要洗手。",["after"]],["before","I've never done this ___.","我以前從沒做過這個。"],
+["too","It's ___ expensive for me.","對我來說太貴了。",["very","really"]],["too","\"I'm hungry.\" \"Me ___!\"","「我餓了。」「我也是！」"]
+].map(([a,s,z,x])=>({a,s,z,x:x||[]}));
+// 雙語故事：左英右中，一句一句對齊
+const SK_STORIES=[
+ {t:"The Coffee Shop",l:[["Every morning, I go to a small coffee shop.","每天早上，我都會去一家小咖啡店。"],["The coffee is good, and the people are kind.","咖啡很好喝，店裡的人也很親切。"],["I sit by the window and I watch the street.","我坐在窗邊看著街上。"],["One day, the coffee shop was closed.","有一天，咖啡店沒開。"],["I was sad, because I love that coffee.","我很難過，因為我很愛那裡的咖啡。"],["The next day, it was open again, and I was so happy.","隔天它又開了，我超開心。"]],
+  q:[["kind","親切的",["很擠的","很貴的"]],["closed","沒開、關門",["很吵","客滿"]],["window","窗戶",["門口","吧台"]]]},
+ {t:"My First Week in Australia",l:[["My first week in Australia was hard.","我在澳洲的第一週很辛苦。"],["I didn't have a job, and I didn't have a car.","我沒有工作，也沒有車。"],["I walked to the shop, I walked to the beach, I walked everywhere.","我走路去商店、走路去海邊，到哪都用走的。"],["But the people here are friendly.","但這裡的人很友善。"],["A man at the shop said, \"Need a hand?\"","店裡一個男人說：「需要幫忙嗎？」"],["Now I have a job, and I still walk to the beach.","現在我有工作了，我還是會走路去海邊。"]],
+  q:[["hard","辛苦的、難的",["很硬的","很快的"]],["everywhere","到處",["每天","有時候"]],["friendly","友善的",["很忙的","很有錢的"]]]},
+ {t:"The Dance Class",l:[["On Sunday, I teach a dance class in the park.","星期天，我在公園教一堂舞蹈課。"],["The first time, only two people came.","第一次只來了兩個人。"],["The next Sunday, five people came.","下個星期天，來了五個人。"],["Now, every Sunday, we dance in the park together.","現在每個星期天，我們一起在公園跳舞。"],["Some people are shy, but they still come.","有些人很害羞，但他們還是會來。"],["When we dance, nobody is shy.","我們跳舞的時候，沒有人會害羞。"]],
+  q:[["teach","教",["學","看"]],["together","一起",["分開","很久"]],["nobody","沒有人",["每個人","某個人"]]]},
+ {t:"The Bus",l:[["The bus was late again.","公車又遲到了。"],["I waited and waited, but the bus didn't come.","我等了又等，但公車沒來。"],["It started to rain, and I didn't have an umbrella.","開始下雨了，我沒帶傘。"],["A woman at the bus stop said, \"Share mine.\"","公車站的一個女人說：「跟我一起撐吧。」"],["We talked about the weather, and about the bus.","我們聊天氣，也聊公車。"],["When the bus came, I didn't want it to come.","公車來的時候，我反而不希望它來了。"]],
+  q:[["late","遲到的",["很早的","很空的"]],["umbrella","雨傘",["外套","車票"]],["share","分享、一起用",["買","借錢"]]]},
+ {t:"Rainy Sunday",l:[["It's Sunday, and it's raining.","今天星期天，正在下雨。"],["I can't go to the beach, so I stay home.","我不能去海邊，所以我待在家。"],["I make tea, I read a book, and I listen to the rain.","我泡茶、看書、聽雨聲。"],["My friend texts me: \"What are you doing?\"","朋友傳訊息問我：「你在幹嘛？」"],["I say: \"Nothing. It's perfect.\"","我說：「沒幹嘛，超完美。」"],["Some days, doing nothing is the best plan.","有些日子，什麼都不做就是最好的計畫。"]],
+  q:[["stay","待著、留下",["離開","睡覺"]],["texts","傳訊息",["打電話","寫信"]],["perfect","完美的",["無聊的","很累的"]]]},
+ {t:"Learning English",l:[["I learned English at school for ten years.","我在學校學了十年英文。"],["I knew a lot of words, but I couldn't talk.","我知道很多單字，但我說不出口。"],["Then I learned the small words first: and, but, because, so.","後來我先學小詞：and、but、because、so。"],["The small words are like glue.","小詞就像膠水。"],["Now I put the big words together with the small words.","現在我用小詞把大詞黏在一起。"],["And now, I can talk.","然後現在，我會說了。"]],
+  q:[["words","單字",["句子","書"]],["glue","膠水",["磚塊","繩子"]],["together","在一起",["分開","很快"]]]}
+];
+if(!S.skel)S.skel={w:{},d:{}};
+const skW=w=>S.skel.w[w]||0;
+function skDay(){for(let i=0;i<7;i++)if(!S.skel.d[i+1])return i+1;return 7}
+function skGlueCards(words,n){
+  let pool=SK_GLUE.filter(g=>!words||words.includes(g.a));
+  pool=shuffle(pool).sort((a,b)=>skW(a.a)-skW(b.a));
+  return shuffle(pool.slice(0,n));
+}
+function startSkel(day){
+  ac();const D=SK_DAYS[day-1];const cards=[];
+  const words=D.w||null;
+  const glue=skGlueCards(words,day===7?10:8);
+  const story=SK_STORIES[(day-1)%SK_STORIES.length];
+  glue.slice(0,4).forEach(g=>cards.push({t:"glue",g}));
+  cards.push({t:"para",s:story});
+  glue.slice(4).forEach(g=>cards.push({t:"glue",g}));
+  cards.push({t:"spot",s:story});
+  G={kind:"skel",day,cards,i:0,combo:0,best:0,xp:0,right:0,total:0,res:{},st0:{},nw:[],lvl0:level(S.xp)};
+  $("home").hidden=true;$("done").hidden=true;$("play").hidden=false;window.scrollTo(0,0);
+  next(true);
+}
+function skMark(w,ok){G.total++;if(ok){G.right++;S.skel.w[w]=skW(w)+1}else S.skel.w[w]=Math.max(0,skW(w)-1);save()}
+// ① 水泥填空
+function cardGlue(c,st){
+  const g=c.g;const grp=SK_GROUP.find(x=>x.includes(g.a))||SK_WORDS;
+  const opts=shuffle([g.a].concat(shuffle(grp.filter(w=>w!==g.a&&!g.x.includes(w))).slice(0,3)));
+  const full=g.s.replace("___",g.a);
+  st.innerHTML=`<div class="kind">水泥填空・50 詞骨架</div><h2 class="prompt">${esc(g.z)}</h2>
+   <div class="sentence skline">${esc(g.s).replace("___",'<span class="slot s1" id="gl"></span>')}</div>
+   <div class="choices" id="gch">${opts.map((o,k)=>`<button class="brick s1" data-o="${esc(o)}" data-k="${k+1}">${esc(o)}<span class="key">${k+1}</span></button>`).join("")}</div>`;
+  let done=false;
+  st.querySelector("#gch").onclick=e=>{const b=e.target.closest("[data-o]");if(!b||done)return;done=true;
+    const ok=b.dataset.o===g.a;const sl=st.querySelector("#gl");sl.outerHTML=`<span class="brick s1 snap">${esc(g.a)}</span>`;skMark(g.a,ok);
+    const tip=`${g.a} = ${SK_ZH[g.a]||""}`;
+    if(ok){const v=gain(8,b);showSheet(true,`水泥黏上了 +${v}`,tip+"\n"+full,full)}
+    else{miss();b.classList.add("shake");st.querySelectorAll("#gch [data-o]").forEach(x=>{if(x.dataset.o===g.a)x.classList.add("pulse")});showSheet(false,`答案是 ${g.a}`,tip+"\n"+full,full);say(full)}};
+}
+// ② 雙語平行對照：不查字典，靠右邊中文猜意思
+function cardPara(c,st){
+  const s=c.s;const qs=shuffle(s.q).slice(0,2);let qi=0,okN=0;
+  const hl=(line,w)=>esc(line).replace(new RegExp(`\\b(${w})\\b`,"i"),'<mark>$1</mark>');
+  st.innerHTML=`<div class="kind">雙語對照・不查字典</div><h2 class="prompt">${esc(s.t)}</h2>
+   <p class="hint" style="margin:-8px 0 12px">左邊英文、右邊中文，對照著讀，點英文句子可以聽。</p>
+   <div class="para" id="pp"></div><div class="cue" id="pq"></div><div class="choices" id="pch"></div>`;
+  function ask(){
+    const [w,ans,wrong]=qs[qi];
+    st.querySelector("#pp").innerHTML=s.l.map(([e,z])=>`<div class="pl"><button class="pe" data-say="${esc(e)}">${hl(e,w)}</button><div class="pz">${esc(z)}</div></div>`).join("");
+    st.querySelector("#pq").innerHTML=`第 ${qi+1}/${qs.length} 題：<b>${esc(w)}</b> 是什麼意思？`;
+    const opts=shuffle([ans,...wrong]);
+    st.querySelector("#pch").innerHTML=opts.map((o,k)=>`<button class="brick s2" data-o="${esc(o)}" data-k="${k+1}">${esc(o)}<span class="key">${k+1}</span></button>`).join("");
+    let done=false;
+    st.querySelector("#pch").onclick=e=>{const b=e.target.closest("[data-o]");if(!b||done)return;done=true;const ok=b.dataset.o===ans;G.total++;
+      if(ok){okN++;G.right++;gain(6,b);say(w)}else{miss();b.classList.add("shake");st.querySelectorAll("#pch [data-o]").forEach(x=>{if(x.dataset.o===ans)x.classList.add("pulse")})}
+      setTimeout(()=>{if(!st.isConnected)return;qi++;if(qi<qs.length)ask();else showSheet(okN===qs.length,okN===qs.length?"全猜對！這就是不查字典的讀法":`猜對 ${okN}/${qs.length}`,"靠上下文和對照猜意思，比查字典記得更牢。",null)},ok?700:1400)};
+  }
+  st.querySelector("#pp").onclick=e=>{const b=e.target.closest("[data-say]");if(b)say(b.dataset.say)};
+  ask();
+}
+// ③ 重複三次：圈出出現 3 次以上的詞
+function cardSpot(c,st){
+  const s=c.s;const text=s.l.map(x=>x[0]).join(" ");
+  const toks=text.match(/[A-Za-z']+|[^A-Za-z'\s]+|\s+/g);
+  const norm=t=>t.toLowerCase().replace(/'s$|n't$/,"");
+  const cnt={};toks.forEach(t=>{if(/^[A-Za-z']+$/.test(t)){const k=norm(t);cnt[k]=(cnt[k]||0)+1}});
+  const targets=Object.keys(cnt).filter(k=>cnt[k]>=3);
+  const sel=new Set();
+  st.innerHTML=`<div class="kind">重複三次・高頻詞雷達</div><h2 class="prompt">圈出出現 3 次以上的詞</h2>
+   <p class="hint" style="margin:-8px 0 12px">這段一共有 <b>${targets.length}</b> 個。點一下圈起來，再點一下取消。</p>
+   <div class="spot" id="sp">${toks.map(t=>/^[A-Za-z']+$/.test(t)?`<span class="tok" data-w="${esc(norm(t))}">${esc(t)}</span>`:esc(t)).join("")}</div>
+   <div class="row"><button class="btn" id="spGo">圈好了（0）</button></div>`;
+  const sp=st.querySelector("#sp"),go=st.querySelector("#spGo");let done=false;
+  sp.onclick=e=>{const t=e.target.closest("[data-w]");if(!t||done)return;const w=t.dataset.w;sel.has(w)?sel.delete(w):sel.add(w);sfx.snap();
+    sp.querySelectorAll("[data-w]").forEach(x=>x.classList.toggle("on",sel.has(x.dataset.w)));go.textContent=`圈好了（${sel.size}）`};
+  go.onclick=()=>{if(done)return;done=true;
+    const hit=targets.filter(w=>sel.has(w)),wrong=[...sel].filter(w=>!targets.includes(w));
+    sp.querySelectorAll("[data-w]").forEach(x=>{const w=x.dataset.w;x.classList.remove("on");if(targets.includes(w))x.classList.add(sel.has(w)?"hit":"missed");else if(sel.has(w))x.classList.add("wrongt")});
+    G.total++;const ok=hit.length===targets.length&&!wrong.length;if(ok)G.right++;
+    const list=targets.sort((a,b)=>cnt[b]-cnt[a]).map(w=>`${w}×${cnt[w]}`).join("　");
+    if(hit.length)gain(4*hit.length,go);if(!ok)miss();
+    showSheet(ok,ok?"全部圈中！":`圈中 ${hit.length}/${targets.length}${wrong.length?`，多圈 ${wrong.length} 個`:""}`,list+"\n重複越多次的詞越值得先學，大多都是骨架小詞。",null)};
+}
+function endSkel(){
+  S.bestCombo=Math.max(S.bestCombo||0,G.best);S.skel.d[G.day]=true;save();
+  sfx.win();hideSheet();
+  const acc=G.total?Math.round(G.right/G.total*100):0,lv=level(S.xp);
+  const solid=SK_WORDS.filter(w=>skW(w)>=2).length;
+  $("play").hidden=true;const d=$("done");d.hidden=false;
+  d.innerHTML=`<div class="done"><div class="kind">第 ${G.day} 天完成</div><div class="big">+${G.xp}</div><p style="margin:6px 0 0">XP${lv>G.lvl0?"・"+T.lvUp(lv):""}</p>
+   <div class="grid3"><div class="stat"><b>${acc}%</b><span>${T.acc}</span></div><div class="stat"><b>${solid}/50</b><span>水泥詞黏牢</span></div><div class="stat"><b>${streakNow()}</b><span>${T.streak}</span></div></div>
+   <p>${G.day<7?`明天接第 ${G.day+1} 天：${SK_DAYS[G.day].t}`:"7 天全部走完！之後每天複習一輪，黏不牢的詞會自動多出現。"}</p>
+   <div class="row"><button class="btn" id="again">再練一次</button><button class="btn ghost" id="toHome">${T.home}</button></div></div>`;
+  const day=G.day;$("again").onclick=()=>startSkel(day);$("toHome").onclick=home;
+  if(lv>G.lvl0)toast(T.lvlToast(lv));
+  G=null;
+}
+function renderSkel(){
+  const box=$("skelBox");if(!box)return;const cur=skDay();
+  const solid=SK_WORDS.filter(w=>skW(w)>=2).length;
+  box.innerHTML=`<div class="skhead"><div><h3>水泥骨架・7 天計畫</h3><p>名詞是磚，小詞是水泥。先把最常用的 50 個小詞抓牢，句子就黏得起來。黏牢 <b>${solid}</b>/50</p></div></div>
+   <div class="skdays">${SK_DAYS.map((d,i)=>`<button class="skday ${S.skel.d[i+1]?"ok":""} ${i+1===cur?"cur":""}" data-day="${i+1}"><b>第 ${i+1} 天</b><span>${esc(d.t)}</span></button>`).join("")}</div>
+   <div class="skwords">${SK_WORDS.map(w=>{const n=skW(w);return`<span class="skw ${n>=2?"l2":n>=1?"l1":""}" title="${esc(SK_ZH[w])}">${esc(w)}</span>`}).join("")}</div>`;
+  box.onclick=e=>{const b=e.target.closest("[data-day]");if(b)startSkel(+b.dataset.day)};
+}
+const _rh=renderHome;renderHome=function(){_rh();renderSkel()};
+renderSkel();
+</script>
+
