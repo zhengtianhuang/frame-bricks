@@ -575,25 +575,39 @@ if(window.claude&&window.claude.use){
   // 獨立網頁版：用瀏覽器內建語音辨識（iPhone Safari / Chrome）
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
   // 手機的辨識常常不回報開始 / 結束 / 定稿，所以每一步都有時限，絕不會卡在「聽你說…」
-  if(SR){const L={p:[],f:[],s:[]};let cur=null;
+  // iPhone：上一次沒真的關乾淨就再開，或音效還佔著聲音通道，第二次會收不到音。
+  // 所以每次都用全新的辨識物件、等上一個真的結束再多等一下，並先把聲音通道切成錄音模式。
+  if(SR){const L={p:[],f:[],s:[]};let cur=null,last=null,lastEnd=0;
     const emit=(k,v)=>L[k].forEach(fn=>fn(v));
+    const route=t=>{try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}};
+    const wait=ms=>new Promise(r=>setTimeout(r,ms));
     DICT={onPartial:f=>L.p.push(f),onFinal:f=>L.f.push(f),onState:f=>L.s.push(f),
       start(){DICT.cancel();
-        // 先停掉朗讀和音效，別跟麥克風搶聲音
-        SAYN++;BSN++;try{speechSynthesis.cancel()}catch(e){}try{if(AC&&AC.state==="running")AC.suspend().catch(()=>{})}catch(e){}
-        const me=cur={text:"",code:"",tm:0};
+        const me=cur={text:"",code:"",tm:0,rec:null,tries:0,t0:0,stopping:false};
         const arm=(ms,fn)=>{clearTimeout(me.tm);me.tm=setTimeout(fn,ms)};
-        me.done=quiet=>{if(cur!==me)return;cur=null;clearTimeout(me.tm);const r=me.rec;
-          if(r){r.onstart=r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}
+        const drop=()=>{const r=me.rec;me.rec=null;if(!r)return;r.onstart=r.onresult=r.onerror=null;if(!r._over)try{r.abort()}catch(e){}};
+        me.done=quiet=>{if(cur!==me)return;cur=null;clearTimeout(me.tm);drop();route("auto");
           if(quiet)return;if(me.text)emit("f",{text:me.text});emit("s",{state:"idle",code:me.code})};
-        me.stop=()=>{if(cur!==me)return;arm(1500,()=>me.done());try{me.rec.stop()}catch(e){me.done()}};
-        try{const r=me.rec=new SR();r.lang="en-US";r.interimResults=true;r.continuous=false;
-          r.onstart=()=>{emit("s",{state:"listening"});arm(8000,me.stop)};
-          r.onresult=e=>{me.text=[...e.results].map(x=>x[0].transcript.trim()).join(" ").trim();if(me.text)emit("p",{text:me.text});arm(1500,me.stop)};
-          r.onerror=e=>{me.code=/not-allowed|service-not-allowed|audio-capture/.test(e.error)?"not_granted":e.error;me.done()};
-          r.onend=()=>me.done();
-          arm(10000,()=>me.done());r.start()}catch(e){me.code="failed";me.done()}
-        return Promise.resolve()},
+        me.stop=()=>{if(cur!==me)return;me.stopping=true;if(!me.rec){me.done();return}arm(1500,()=>me.done());try{me.rec.stop()}catch(e){me.done()}};
+        const open=async()=>{
+          arm(10000,()=>me.done());
+          SAYN++;BSN++;try{if(speechSynthesis.speaking||speechSynthesis.pending)speechSynthesis.cancel()}catch(e){}
+          if(AC){const old=AC;AC=null;try{await Promise.race([old.close(),wait(300)])}catch(e){}}
+          if(last&&!last._over)await Promise.race([last._ended,wait(2500)]);
+          const gap=400-(Date.now()-lastEnd);if(gap>0)await wait(gap);
+          if(cur!==me||me.stopping)return;
+          route("play-and-record");
+          try{const r=me.rec=last=new SR();r._over=false;r._ended=new Promise(ok=>{r._ok=ok});
+            r.lang="en-US";r.interimResults=true;r.continuous=false;
+            r.onstart=()=>{me.t0=Date.now();emit("s",{state:"listening"});arm(8000,me.stop)};
+            r.onresult=e=>{me.text=[...e.results].map(x=>x[0].transcript.trim()).join(" ").trim();if(me.text)emit("p",{text:me.text});arm(1500,me.stop)};
+            r.onerror=e=>{me.code=/not-allowed|service-not-allowed|audio-capture/.test(e.error)?"not_granted":e.error;arm(800,()=>me.done())};
+            r.onend=()=>{r._over=true;lastEnd=Date.now();r._ok();if(cur!==me||me.rec!==r)return;
+              // 一開就自己斷掉、什麼都沒聽到：自動重開一次
+              if(!me.text&&!me.stopping&&me.code!=="not_granted"&&me.tries<1&&(!me.t0||Date.now()-me.t0<1500)){me.tries++;me.code="";me.t0=0;me.rec=null;open();return}
+              me.done()};
+            r.start()}catch(e){me.code="failed";me.done()}};
+        open();return Promise.resolve()},
       stop(){if(cur)cur.stop();return Promise.resolve()},
       cancel(){if(cur)cur.done(true)}};
     wireDict(DICT)}
@@ -847,10 +861,10 @@ function cardSpeak(f,st){
   const mic=st.querySelector("#mic");
   if(mic){const hd=st.querySelector("#heard");
     speakCtx={partial:t=>{const v=(done+" "+t).trim();heard=v;put(v)},final:t=>{done=heard=(done+" "+t).trim();put(heard)},
-      state:(s,code)=>{live=s==="listening";if(s==="idle")busy=false;mic.classList.toggle("live",live);mic.textContent=live?"■":"●";
+      state:(s,code)=>{live=s==="listening";if(live)hd.textContent=T.listening;if(s==="idle")busy=false;mic.classList.toggle("live",live);mic.textContent=live?"■":"●";
         if(s==="idle"&&!finished){if(heard&&similar(heard,target)>=.8)finish(heard,"voice");
           else hd.textContent=heard?(MIC_DONE[LANG]||MIC_DONE["zh-TW"]):code==="not_granted"?T.micDenied:T.micRetry}}};
-    mic.onclick=()=>{if(live||busy){DICT.stop().catch(()=>{});return}busy=true;heard=done="";put("");hd.textContent=T.listening;
+    mic.onclick=()=>{if(live||busy){DICT.stop().catch(()=>{});return}busy=true;heard=done="";put("");hd.textContent="…";
       DICT.start().catch(e=>{busy=false;hd.textContent=e&&e.code==="not_granted"?T.micDenied:T.micRetry})};
   }else setTimeout(()=>{const i=st.querySelector("#typed");i&&i.focus()},100);
 }
