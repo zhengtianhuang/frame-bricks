@@ -559,7 +559,7 @@ const randChoice=f=>f.slots.map(s=>rnd(s.length));
 
 // ---------- 聲音 ----------
 let AC=null;
-function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state==="suspended")AC.resume();return AC}
+function ac(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AC&&AC.state!=="running")try{AC.resume().catch(()=>{})}catch(e){}return AC}
 function tone(f,d,type="sine",v=.15,when=0){const a=ac();if(!a)return;const t=a.currentTime+when,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.setValueAtTime(f,t);g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d)}
 const sfx={snap(){tone(1800,.04,"square",.06);tone(600,.06,"triangle",.12,.01)},
  good(c){const b=523*Math.pow(1.06,Math.min(c,12));tone(b,.12,"triangle",.14);tone(b*1.5,.18,"triangle",.12,.08)},
@@ -574,16 +574,28 @@ if(window.claude&&window.claude.use){
 }else{
   // 獨立網頁版：用瀏覽器內建語音辨識（iPhone Safari / Chrome）
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(SR){const L={p:[],f:[],s:[]};let rec=null;
+  // 手機的辨識常常不回報開始 / 結束 / 定稿，所以每一步都有時限，絕不會卡在「聽你說…」
+  if(SR){const L={p:[],f:[],s:[]};let cur=null;
     const emit=(k,v)=>L[k].forEach(fn=>fn(v));
     DICT={onPartial:f=>L.p.push(f),onFinal:f=>L.f.push(f),onState:f=>L.s.push(f),
-      start(){return new Promise((res,rej)=>{try{rec=new SR();rec.lang="en-US";rec.interimResults=true;rec.continuous=false;
-        rec.onstart=()=>{emit("s",{state:"listening"});res()};
-        rec.onresult=e=>{let fin="",par="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)fin+=r[0].transcript;else par+=r[0].transcript}
-          if(fin)emit("f",{text:fin.trim()});else if(par)emit("p",{text:par.trim()})};
-        rec.onerror=e=>{const c=e.error==="not-allowed"||e.error==="service-not-allowed"?"not_granted":e.error;rej({code:c})};
-        rec.onend=()=>emit("s",{state:"idle"});rec.start()}catch(e){rej(e)}})},
-      stop(){try{rec&&rec.stop()}catch(e){}return Promise.resolve()}};
+      start(){DICT.cancel();
+        // 先停掉朗讀和音效，別跟麥克風搶聲音
+        SAYN++;BSN++;try{speechSynthesis.cancel()}catch(e){}try{if(AC&&AC.state==="running")AC.suspend().catch(()=>{})}catch(e){}
+        const me=cur={text:"",code:"",tm:0};
+        const arm=(ms,fn)=>{clearTimeout(me.tm);me.tm=setTimeout(fn,ms)};
+        me.done=quiet=>{if(cur!==me)return;cur=null;clearTimeout(me.tm);const r=me.rec;
+          if(r){r.onstart=r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}
+          if(quiet)return;if(me.text)emit("f",{text:me.text});emit("s",{state:"idle",code:me.code})};
+        me.stop=()=>{if(cur!==me)return;arm(1500,()=>me.done());try{me.rec.stop()}catch(e){me.done()}};
+        try{const r=me.rec=new SR();r.lang="en-US";r.interimResults=true;r.continuous=false;
+          r.onstart=()=>{emit("s",{state:"listening"});arm(8000,me.stop)};
+          r.onresult=e=>{me.text=[...e.results].map(x=>x[0].transcript.trim()).join(" ").trim();if(me.text)emit("p",{text:me.text});arm(1500,me.stop)};
+          r.onerror=e=>{me.code=/not-allowed|service-not-allowed|audio-capture/.test(e.error)?"not_granted":e.error;me.done()};
+          r.onend=()=>me.done();
+          arm(10000,()=>me.done());r.start()}catch(e){me.code="failed";me.done()}
+        return Promise.resolve()},
+      stop(){if(cur)cur.stop();return Promise.resolve()},
+      cancel(){if(cur)cur.done(true)}};
     wireDict(DICT)}
 }
 // 朗讀：Claude 聲音優先；被下一句蓋掉時不要退回瀏覽器（以前會重唸舊句、互相打斷）
@@ -703,9 +715,9 @@ function start(){
 }
 $("goBtn").onclick=start;
 $("quitBtn").onclick=()=>{if(G&&G.xp>0)endSession(true);else home()};
-function home(){G=null;hideSheet();$("play").hidden=true;$("done").hidden=true;$("home").hidden=false;renderHome();window.scrollTo(0,0)}
+function home(){micOff();G=null;hideSheet();$("play").hidden=true;$("done").hidden=true;$("home").hidden=false;renderHome();window.scrollTo(0,0)}
 
-function next(first){
+function next(first){micOff();
   hideSheet();if(!first)G.i++;
   $("progBar").style.width=(G.i/G.cards.length*100)+"%";
   if(G.i>=G.cards.length){G.kind==="skel"?endSkel():endSession();return}
@@ -810,17 +822,18 @@ let speakCtx=null;
 function wireDict(d){
   d.onPartial(({text})=>{if(speakCtx)speakCtx.partial(text)});
   d.onFinal(({text})=>{if(speakCtx)speakCtx.final(text)});
-  d.onState(({state})=>{if(speakCtx)speakCtx.state(state)});
+  d.onState(({state,code})=>{if(speakCtx)speakCtx.state(state,code)});
 }
+function micOff(){speakCtx=null;if(DICT){if(DICT.cancel)DICT.cancel();else try{DICT.stop().catch(()=>{})}catch(e){}}}
 function cardSpeak(f,st){
-  const ch=randChoice(f);const target=fill(f,ch,"en");let heard="",live=false,finished=false;
+  const ch=randChoice(f);const target=fill(f,ch,"en");let heard="",live=false,busy=false,finished=false;
   const skeleton=f.en.replace(/\{\d\}/g,"＿＿");
   st.innerHTML=`<div class="kind">${T.kSpeak}</div><h2 class="prompt">${esc(fill(f,ch,"zh"))}</h2>
    <div class="zh">${T.hintFrame}<span style="font-family:var(--f-display)">${esc(skeleton)}</span></div>
    <div class="mic" id="micArea">${DICT?`<button class="micbtn" id="mic" aria-label="按下開始說">●</button><div class="heard" id="heard">${T.micIdle}</div>`:""}</div>
    <div class="typerow"><input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${DICT?T.typeOr:T.typeAfter}"><button class="btn" id="check">${T.submit}</button></div>
    <div class="row"><button class="linkbtn" id="giveup">${T.giveup}</button></div>`;
-  function finish(text,via){if(finished)return;finished=true;speakCtx=null;const sc=similar(text,target);const ok=sc>=.8;mark(f,ok);
+  function finish(text,via){if(finished)return;finished=true;micOff();const sc=similar(text,target);const ok=sc>=.8;mark(f,ok);
     if(ok){const v=gain(via==="voice"?15:12,st.querySelector(".prompt"));showSheet(true,sc>.99?T.perfect(v):T.correct(v),target,target)}
     else{miss();st.classList.add("shake");showSheet(false,text?T.youSaid(text):T.answer,target,target);say(target)}}
   st.querySelector("#check").onclick=()=>{const v=st.querySelector("#typed").value.trim();if(v)finish(v,"type")};
@@ -829,9 +842,9 @@ function cardSpeak(f,st){
   const mic=st.querySelector("#mic");
   if(mic){const hd=st.querySelector("#heard");
     speakCtx={partial:t=>{hd.textContent=(heard+" "+t).trim()},final:t=>{heard=(heard+" "+t).trim();hd.textContent=heard;if(similar(heard,target)>=.8){DICT.stop().catch(()=>{});finish(heard,"voice")}},
-      state:s=>{live=s==="listening";mic.classList.toggle("live",live);mic.textContent=live?"■":"●";if(!live&&heard&&!finished)finish(heard,"voice")}};
-    mic.onclick=()=>{if(live){DICT.stop().catch(()=>{});return}heard="";hd.textContent=T.listening;
-      DICT.start().catch(e=>{hd.textContent=e&&e.code==="not_granted"?T.micDenied:T.micRetry})};
+      state:(s,code)=>{live=s==="listening";if(s==="idle")busy=false;mic.classList.toggle("live",live);mic.textContent=live?"■":"●";if(s==="idle"&&!finished){if(heard)finish(heard,"voice");else hd.textContent=code==="not_granted"?T.micDenied:T.micRetry}}};
+    mic.onclick=()=>{if(live||busy){DICT.stop().catch(()=>{});return}busy=true;heard="";hd.textContent=T.listening;
+      DICT.start().catch(e=>{busy=false;hd.textContent=e&&e.code==="not_granted"?T.micDenied:T.micRetry})};
   }else setTimeout(()=>{const i=st.querySelector("#typed");i&&i.focus()},100);
 }
 
