@@ -825,25 +825,32 @@ function wireDict(d){
   d.onState(({state,code})=>{if(speakCtx)speakCtx.state(state,code)});
 }
 function micOff(){speakCtx=null;if(DICT){if(DICT.cancel)DICT.cancel();else try{DICT.stop().catch(()=>{})}catch(e){}}}
+// 說完但沒有全對：字留在輸入框，讓使用者自己決定送出、改字或重說
+const MIC_DONE={"zh-TW":"可以直接送出、改字，或按紅鈕重說","zh-CN":"可以直接提交、改字，或按红钮重说",ja:"そのまま送信、修正、または赤いボタンで言い直せます",ko:"그대로 제출하거나, 고치거나, 빨간 버튼으로 다시 말하세요",vi:"Gửi luôn, sửa lại, hoặc bấm nút đỏ để nói lại",es:"Envíalo, corrígelo o pulsa el botón rojo para repetir"};
 function cardSpeak(f,st){
-  const ch=randChoice(f);const target=fill(f,ch,"en");let heard="",live=false,busy=false,finished=false;
+  const ch=randChoice(f);const target=fill(f,ch,"en");let heard="",done="",live=false,busy=false,finished=false;
   const skeleton=f.en.replace(/\{\d\}/g,"＿＿");
   st.innerHTML=`<div class="kind">${T.kSpeak}</div><h2 class="prompt">${esc(fill(f,ch,"zh"))}</h2>
    <div class="zh">${T.hintFrame}<span style="font-family:var(--f-display)">${esc(skeleton)}</span></div>
    <div class="mic" id="micArea">${DICT?`<button class="micbtn" id="mic" aria-label="按下開始說">●</button><div class="heard" id="heard">${T.micIdle}</div>`:""}</div>
-   <div class="typerow"><input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${DICT?T.typeOr:T.typeAfter}"><button class="btn" id="check">${T.submit}</button></div>
+   <div class="typerow"><input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${DICT?T.typeOr:T.typeAfter}"><button class="btn" id="check" disabled>${T.submit}</button></div>
    <div class="row"><button class="linkbtn" id="giveup">${T.giveup}</button></div>`;
   function finish(text,via){if(finished)return;finished=true;micOff();const sc=similar(text,target);const ok=sc>=.8;mark(f,ok);
     if(ok){const v=gain(via==="voice"?15:12,st.querySelector(".prompt"));showSheet(true,sc>.99?T.perfect(v):T.correct(v),target,target)}
     else{miss();st.classList.add("shake");showSheet(false,text?T.youSaid(text):T.answer,target,target);say(target)}}
-  st.querySelector("#check").onclick=()=>{const v=st.querySelector("#typed").value.trim();if(v)finish(v,"type")};
+  const inp=st.querySelector("#typed"),chk=st.querySelector("#check");
+  const put=t=>{inp.value=t;chk.disabled=!t.trim();inp.scrollLeft=inp.scrollWidth};
+  inp.oninput=()=>{chk.disabled=!inp.value.trim();heard="";if(live||busy){live=busy=false;if(DICT.cancel)DICT.cancel();else DICT.stop().catch(()=>{});const m=st.querySelector("#mic");m.classList.remove("live");m.textContent="●";st.querySelector("#heard").textContent=T.micIdle}};
+  chk.onclick=()=>{const v=inp.value.trim();if(v)finish(v,heard?"voice":"type")};
   st.querySelector("#typed").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();st.querySelector("#check").click()}};
   st.querySelector("#giveup").onclick=()=>finish("","none");
   const mic=st.querySelector("#mic");
   if(mic){const hd=st.querySelector("#heard");
-    speakCtx={partial:t=>{hd.textContent=(heard+" "+t).trim()},final:t=>{heard=(heard+" "+t).trim();hd.textContent=heard;if(similar(heard,target)>=.8){DICT.stop().catch(()=>{});finish(heard,"voice")}},
-      state:(s,code)=>{live=s==="listening";if(s==="idle")busy=false;mic.classList.toggle("live",live);mic.textContent=live?"■":"●";if(s==="idle"&&!finished){if(heard)finish(heard,"voice");else hd.textContent=code==="not_granted"?T.micDenied:T.micRetry}}};
-    mic.onclick=()=>{if(live||busy){DICT.stop().catch(()=>{});return}busy=true;heard="";hd.textContent=T.listening;
+    speakCtx={partial:t=>{const v=(done+" "+t).trim();heard=v;put(v)},final:t=>{done=heard=(done+" "+t).trim();put(heard)},
+      state:(s,code)=>{live=s==="listening";if(s==="idle")busy=false;mic.classList.toggle("live",live);mic.textContent=live?"■":"●";
+        if(s==="idle"&&!finished){if(heard&&similar(heard,target)>=.8)finish(heard,"voice");
+          else hd.textContent=heard?(MIC_DONE[LANG]||MIC_DONE["zh-TW"]):code==="not_granted"?T.micDenied:T.micRetry}}};
+    mic.onclick=()=>{if(live||busy){DICT.stop().catch(()=>{});return}busy=true;heard=done="";put("");hd.textContent=T.listening;
       DICT.start().catch(e=>{busy=false;hd.textContent=e&&e.code==="not_granted"?T.micDenied:T.micRetry})};
   }else setTimeout(()=>{const i=st.querySelector("#typed");i&&i.focus()},100);
 }
