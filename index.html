@@ -690,7 +690,7 @@ function sentenceHTML(f,ch,opt={}){
 function bindTable(root,f,ch,onSwap){
   // 舞台是共用的：先拆掉上一題的監聽，不然點積木會連上一題一起唸
   if(root._tbl)root.removeEventListener("click",root._tbl);
-  root.addEventListener("click",root._tbl=e=>{const sb=e.target.closest("[data-say]");if(sb){say(fill(f,ch,"en"));return}
+  root.addEventListener("click",root._tbl=e=>{if(!root.querySelector("[data-sent]"))return;const sb=e.target.closest("[data-say]");if(sb){say(fill(f,ch,"en"));return}
     const b=e.target.closest("[data-s]");if(!b)return;const i=+b.dataset.s,j=+b.dataset.o;if(ch[i]===j){say(fill(f,ch,"en"));return}
     ch[i]=j;sfx.snap();root.querySelector("[data-sent]").innerHTML=sentenceHTML(f,ch,{snap:i});root.querySelector("[data-zh]").textContent=fill(f,ch,"zh");
     root.querySelectorAll(`[data-s="${i}"]`).forEach(x=>x.classList.toggle("on",+x.dataset.o===j));say(fill(f,ch,"en"));onSwap&&onSwap()});
@@ -736,6 +736,8 @@ function next(first){micOff();
   $("progBar").style.width=(G.i/G.cards.length*100)+"%";
   if(G.i>=G.cards.length){G.kind==="skel"?endSkel():endSession();return}
   const c=G.cards[G.i];const st=$("stage");st.innerHTML="";st.classList.remove("shake");
+  // 換卡時拆掉母框卡留在舞台上的點擊監聽，不然之後點任何「朗讀」都會多唸一次上一題的句子
+  if(st._tbl){st.removeEventListener("click",st._tbl);st._tbl=null}
   const SKC={glue:cardGlue,para:cardPara,spot:cardSpot};
   if(SKC[c.t])SKC[c.t](c,st);else({intro:cardIntro,build:cardBuild,swap:cardSwap,speak:cardSpeak})[c.t](c.f,st);
   renderCombo();
