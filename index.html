@@ -119,6 +119,7 @@ button.brick:hover{transform:translateY(-2px)} button.brick:active{transform:tra
 .col .brick.on{outline:3px solid var(--fg);outline-offset:2px}
 .colh{font-size:.72rem;color:var(--muted);letter-spacing:.08em;font-weight:700}
 .zh{color:var(--muted);text-align:center;margin-top:10px}
+.note{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--plate);font-size:.9rem;line-height:1.55}
 .listen{display:inline-flex;align-items:center;gap:6px;color:var(--accent);font-weight:700;font-size:.9rem;padding:6px 10px;border-radius:8px}
 .listen:hover{background:var(--plate)}
 .mic{display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:22px}
@@ -269,7 +270,10 @@ const RAW=[
 [6,"It turns out {0}.","結果{0}。",["the shop was closed|店沒開","he was right|他是對的","it was free|是免費的","I had the wrong date|我搞錯日期","she's from Taiwan too|她也是台灣人"]],
 [6,"Whatever happens, {0}.","不管發生什麼，{0}。",["don't give up|別放棄","call me|打給我","I've got your back|我挺你","keep dancing|繼續跳","we'll figure it out|我們會想辦法"]],
 [6,"I'm so glad {0}.","我很高興{0}。",["you came|你來了","we met|我們認識了","it worked out|事情順利","I moved here|我搬來這裡","you said that|你這麼說"]],
-[6,"How about we {0} {1}?","我們{1}{0}怎麼樣？",["meet up|見個面","grab dinner|吃個晚餐","go to the beach|去海邊","practice together|一起練習","split the bill|平分帳單"],["next week|下週","tomorrow|明天","this time|這次","on Saturday|星期六","after this|等一下"]]
+[6,"How about we {0} {1}?","我們{1}{0}怎麼樣？",["meet up|見個面","grab dinner|吃個晚餐","go to the beach|去海邊","practice together|一起練習","split the bill|平分帳單"],["next week|下週","tomorrow|明天","this time|這次","on Saturday|星期六","after this|等一下"]],
+[5,"Let's {0}. After all, {1}.","我們{0}吧，畢竟{1}。",["take a break|休息一下","go to the beach|去海邊","order pizza|叫披薩","celebrate|慶祝一下","stay a bit longer|待久一點"],["it's the weekend|現在是週末","we worked hard all week|我們辛苦了一整週","it's our last day here|這是我們在這裡的最後一天","we've got plenty of time|我們時間很多","we're on holiday|我們在放假"]],
+[5,"It looks like {0} after all.","看來{0}。",["it's going to rain|最後還是會下雨","she's coming|她最後還是會來","the party is on|派對最後還是會辦","we need a car|我們最後還是需要一台車","we're staying home|我們最後還是要待在家"]],
+[5,"I decided to {0} after all.","我最後還是決定{0}。",["take the job|接這份工作","stay in Australia|留在澳洲","go to the party|去派對","buy the car|買那台車","tell him the truth|跟他說實話"]]
 ];
 const FRAMES=RAW.map((r,i)=>({id:i,box:r[0],en:r[1],zh:r[2],slots:r.slice(3).map(s=>s.map(x=>{const[e,z]=x.split("|");return{en:e,zh:z}}))}));
 // ---------- 介面文字 ----------
@@ -323,6 +327,15 @@ const UI={
  perfect:v=>`¡Perfecto! +${v}`,correct:v=>`¡Bien dicho! +${v}`,youSaid:t=>`Dijiste "${t}". La respuesta es:`,answer:"La respuesta es:",listening:"Escuchando…",micDenied:"El micrófono está apagado; escribe la respuesta",micRetry:"No te escuché, inténtalo otra vez",combo:"Combo",cont:"Continuar",hear:"▶ Oír",quit:"Salir de la ronda",
  doneK:"Ronda terminada",lvUp:n=>`¡Subiste al nivel ${n}!`,acc:"Aciertos",best:"Mejor combo",doneNew:(n,m,a,b)=>`${n} estructuras nuevas: ya puedes decir ${m} frases más. Caja: ${a}/${b}`,doneBox:(a,b)=>`Caja: ${a}/${b}`,doneGoal:"Meta de hoy cumplida. Vuelve mañana y tu racha sube +1.",doneLeft:n=>`Faltan ${n} XP para la meta de hoy, más o menos una ronda.`,home:"Volver a la caja",lvlToast:n=>`¡Subiste de nivel! Nivel ${n}`,native:"Idioma nativo"}
 };
+// ---------- 用法說明（id → 各語言，順序對應 NOTE_IDS） ----------
+const NOTE_IDS=[36,37,38];
+const NOTES={"zh-TW": ["放句首＝「畢竟」：先說提議，再補一個對方也懂的理由。不是「在所有事之後」。", "放句尾＝「結果還是」：事情跟原本想的不一樣。例：本來以為不會下雨，結果還是會下。", "放句尾＝「最後還是」：本來不打算做，後來改變主意。跟 finally（等很久終於）不同。"],
+"zh-CN": ["放句首＝“毕竟”：先说提议，再补一个对方也懂的理由。不是“在所有事之后”。", "放句尾＝“结果还是”：事情跟原本想的不一样。例：本来以为不会下雨，结果还是会下。", "放句尾＝“最后还是”：本来不打算做，后来改变主意。跟 finally（等很久终于）不同。"],
+"ja": ["文頭の After all＝「なにしろ・だって」。提案のあとに、相手も納得する理由を足す。「すべての後で」ではない。", "文末の after all＝「結局（予想と違って）」。例：降らないと思っていたのに、結局降りそう。", "文末の after all＝「やっぱり」。しないつもりだったのに気が変わった。finally（ようやく）とは違う。"],
+"ko": ["문장 앞의 After all = '어쨌든 ~잖아'. 제안한 뒤 상대도 아는 이유를 덧붙인다. '모든 것 후에'라는 뜻이 아니다.", "문장 끝의 after all = '(예상과 달리) 결국'. 예: 비가 안 올 줄 알았는데 결국 올 것 같다.", "문장 끝의 after all = '결국 마음을 바꿔서'. 원래는 안 하려고 했다. finally(드디어)와 다르다."],
+"vi": ["After all ở đầu câu = \"dù sao thì\": đưa ra đề nghị rồi thêm lý do mà người nghe cũng hiểu. Không phải \"sau tất cả mọi thứ\".", "after all ở cuối câu = \"rốt cuộc vẫn\": khác với dự đoán ban đầu. Ví dụ: tưởng không mưa, rốt cuộc vẫn mưa.", "after all ở cuối câu = \"cuối cùng vẫn\": lúc đầu không định làm, sau đó đổi ý. Khác với finally (mãi mới được)."],
+"es": ["After all al principio = \"al fin y al cabo\": propones algo y añades una razón que el otro ya entiende. No es \"después de todas las cosas\".", "after all al final = \"al final, contra lo esperado\". Ej.: creías que no llovería, pero sí va a llover.", "after all al final = \"al final cambié de idea\": no pensabas hacerlo. No es lo mismo que finally (por fin, tras esperar)."]};
+function noteHTML(f){const i=NOTE_IDS.indexOf(f.id);return i<0?"":`<p class="note">💡 ${esc((NOTES[LANG]||NOTES["zh-TW"])[i])}</p>`}
 // ---------- 母框翻譯：模板§槽0選項|...§槽1選項|...（順序同 RAW） ----------
 const FR={
 "zh-CN":[
@@ -361,7 +374,10 @@ const FR={
 "结果{0}。§店没开|他是对的|是免费的|我搞错日期|她也是台湾人",
 "不管发生什么，{0}。§别放弃|打给我|我挺你|继续跳|我们会想办法",
 "我很高兴{0}。§你来了|我们认识了|事情顺利|我搬来这里|你这么说",
-"我们{1}{0}怎么样？§见个面|吃个晚饭|去海边|一起练习|AA 制§下周|明天|这次|星期六|等一下"],
+"我们{1}{0}怎么样？§见个面|吃个晚饭|去海边|一起练习|AA 制§下周|明天|这次|星期六|等一下",
+"我们{0}吧，毕竟{1}。§休息一下|去海边|点披萨|庆祝一下|待久一点§现在是周末|我们辛苦了一整周|这是我们在这里的最后一天|我们时间很多|我们在放假",
+"看来{0}。§最后还是会下雨|她最后还是会来|派对最后还是会办|我们最后还是需要一辆车|我们最后还是要待在家",
+"我最后还是决定{0}。§接这份工作|留在澳洲|去派对|买那辆车|跟他说实话"],
 "ja":[
 "{1}、{0}たい。§家に帰り|コーヒーを買い|ちょっと休み|映画を見|母に電話し§今夜|今すぐ|今週末|仕事の後で|あとで",
 "{1}、{0}つもりです。§ジムに行く|ちょっと買い物をする|部屋を掃除する|夕飯を作る|ダンスを練習する§明日|今夜|もう少ししたら|日曜日に|仕事の前に",
@@ -398,7 +414,10 @@ const FR={
 "結局、{0}。§店は閉まっていた|彼が正しかった|無料だった|日にちを間違えていた|彼女も台湾出身だった",
 "何があっても、{0}。§あきらめないで|電話して|私は味方だよ|踊り続けて|なんとかなるよ",
 "{0}本当によかった。§来てくれて|出会えて|うまくいって|ここに引っ越してきて|そう言ってくれて",
-"{1}、{0}のはどう？§会う|夜ごはんを食べる|海に行く|一緒に練習する|割り勘にする§来週|明日|今回は|土曜日に|このあと"],
+"{1}、{0}のはどう？§会う|夜ごはんを食べる|海に行く|一緒に練習する|割り勘にする§来週|明日|今回は|土曜日に|このあと",
+"{0}。なにしろ、{1}。§ちょっと休もう|ビーチに行こう|ピザを頼もう|お祝いしよう|もう少しここにいよう§週末だから|一週間がんばったから|ここでの最後の日だから|時間はたっぷりあるから|休暇中だから",
+"どうやら結局{0}みたい。§雨が降る|彼女は来る|パーティーはある|車が必要|家にいることになる",
+"結局、{0}ことにした。§その仕事を受ける|オーストラリアに残る|パーティーに行く|その車を買う|彼に本当のことを言う"],
 "ko":[
 "저는 {1} {0} 싶어요.§집에 가고|커피 한잔 사고|좀 쉬고|영화 보고|엄마한테 전화하고§오늘 밤에|지금|이번 주말에|퇴근하고|이따가",
 "{1} {0} 거예요.§헬스장 갈|장 좀 볼|방 청소할|저녁 만들|춤 연습할§내일|오늘 밤에|조금 이따|일요일에|출근 전에",
@@ -435,7 +454,10 @@ const FR={
 "알고 보니 {0}.§가게가 문을 닫았더라고요|그 사람 말이 맞았어요|무료였어요|제가 날짜를 잘못 알았어요|그녀도 대만 사람이었어요",
 "무슨 일이 있어도 {0}.§포기하지 마|전화해|내가 네 편이야|계속 춤춰|우리가 방법을 찾을 거야",
 "{0} 정말 기뻐요.§와 줘서|우리가 만나서|잘 풀려서|여기로 이사 와서|그렇게 말해 줘서",
-"{1} {0} 어때요?§만나는 거|저녁 먹는 거|바다 가는 거|같이 연습하는 거|더치페이하는 거§다음 주에|내일|이번엔|토요일에|이따가"],
+"{1} {0} 어때요?§만나는 거|저녁 먹는 거|바다 가는 거|같이 연습하는 거|더치페이하는 거§다음 주에|내일|이번엔|토요일에|이따가",
+"{0}. 어쨌든 {1}.§좀 쉬자|바닷가에 가자|피자 시키자|축하하자|조금 더 있자§주말이잖아|일주일 내내 열심히 일했잖아|여기서 마지막 날이잖아|시간은 충분하잖아|휴가 중이잖아",
+"결국 {0} 것 같아.§비가 올|그녀가 올|파티가 열릴|차가 필요할|집에 있을",
+"결국 {0} 했어.§그 일을 맡기로|호주에 남기로|파티에 가기로|그 차를 사기로|그에게 사실을 말하기로"],
 "vi":[
 "Tôi muốn {0} {1}.§về nhà|đi mua cà phê|nghỉ một chút|đi xem phim|gọi cho mẹ§tối nay|ngay bây giờ|cuối tuần này|sau giờ làm|lát nữa",
 "Tôi sẽ {0} {1}.§đi tập gym|đi mua sắm một chút|dọn phòng|nấu bữa tối|tập nhảy§ngày mai|tối nay|chút nữa|vào Chủ nhật|trước giờ làm",
@@ -472,7 +494,10 @@ const FR={
 "Hóa ra {0}.§cửa hàng đóng cửa|anh ấy đúng|nó miễn phí|tôi nhầm ngày|cô ấy cũng là người Đài Loan",
 "Dù có chuyện gì, {0}.§đừng bỏ cuộc|gọi cho tôi|tôi luôn ủng hộ bạn|cứ tiếp tục nhảy|chúng ta sẽ tìm ra cách",
 "Tôi rất vui vì {0}.§bạn đã đến|chúng ta đã gặp nhau|mọi chuyện ổn thỏa|tôi đã chuyển đến đây|bạn nói vậy",
-"Hay là mình {0} {1}?§gặp nhau|ăn tối|đi biển|tập cùng nhau|chia tiền§tuần sau|ngày mai|lần này|thứ Bảy|lát nữa"],
+"Hay là mình {0} {1}?§gặp nhau|ăn tối|đi biển|tập cùng nhau|chia tiền§tuần sau|ngày mai|lần này|thứ Bảy|lát nữa",
+"Mình {0} đi. Dù sao thì {1} mà.§nghỉ một chút|ra biển|gọi pizza|ăn mừng|ở lại thêm chút nữa§cũng là cuối tuần|mình đã làm việc vất vả cả tuần|đây là ngày cuối ở đây|mình còn nhiều thời gian|mình đang đi nghỉ",
+"Có vẻ rốt cuộc {0}.§trời vẫn sẽ mưa|cô ấy vẫn sẽ đến|bữa tiệc vẫn diễn ra|mình vẫn cần một chiếc xe|mình vẫn ở nhà",
+"Cuối cùng mình vẫn quyết định {0}.§nhận công việc đó|ở lại Úc|đi dự tiệc|mua chiếc xe đó|nói thật với anh ấy"],
 "es":[
 "Quiero {0} {1}.§ir a casa|tomar un café|tomar un descanso|ver una película|llamar a mi mamá§esta noche|ahora mismo|este fin de semana|después del trabajo|más tarde",
 "Voy a {0} {1}.§ir al gimnasio|hacer unas compras|limpiar mi cuarto|hacer la cena|practicar baile§mañana|esta noche|en un rato|el domingo|antes del trabajo",
@@ -509,7 +534,10 @@ const FR={
 "Resulta que {0}.§la tienda estaba cerrada|él tenía razón|era gratis|me equivoqué de fecha|ella también es de Taiwán",
 "Pase lo que pase, {0}.§no te rindas|llámame|cuentas conmigo|sigue bailando|lo vamos a resolver",
 "Me alegra mucho que {0}.§hayas venido|nos hayamos conocido|todo haya salido bien|me haya mudado aquí|lo digas",
-"¿Qué tal si {0} {1}?§nos vemos|cenamos|vamos a la playa|practicamos juntos|dividimos la cuenta§la próxima semana|mañana|esta vez|el sábado|después de esto"]
+"¿Qué tal si {0} {1}?§nos vemos|cenamos|vamos a la playa|practicamos juntos|dividimos la cuenta§la próxima semana|mañana|esta vez|el sábado|después de esto",
+"{0}. Al fin y al cabo, {1}.§Descansemos un poco|Vamos a la playa|Pidamos pizza|Celebremos|Quedémonos un poco más§es fin de semana|trabajamos duro toda la semana|es nuestro último día aquí|tenemos tiempo de sobra|estamos de vacaciones",
+"Parece que al final {0}.§va a llover|ella viene|sí hay fiesta|necesitamos un coche|nos quedamos en casa",
+"Al final decidí {0}.§aceptar el trabajo|quedarme en Australia|ir a la fiesta|comprar el coche|decirle la verdad"]
 };
 
 let LANG="zh-TW",T=UI["zh-TW"];
@@ -678,7 +706,7 @@ $("resetBtn").onclick=e=>{if(Date.now()-resetArm<3000){S={skel:{w:{},d:{}},xp:0,
 
 // 替換表（Palmer substitution table）
 function tableHTML(f,ch){
-  return `<div class="sentence" data-sent>${sentenceHTML(f,ch)}</div><div class="zh" data-zh>${esc(fill(f,ch,"zh"))}</div>
+  return `<div class="sentence" data-sent>${sentenceHTML(f,ch)}</div><div class="zh" data-zh>${esc(fill(f,ch,"zh"))}</div>${noteHTML(f)}
   <div class="row"><button class="listen" data-say>${T.listen}</button></div>
   <div class="table">${f.slots.map((s,i)=>`<div class="col"><div class="colh">${T.swappable(T.colors[i])}</div>${s.map((o,j)=>`<button class="brick s${i} ${ch[i]===j?"on":""}" data-s="${i}" data-o="${j}">${esc(o.en)}<small>${esc(nat(f,i,j))}</small></button>`).join("")}</div>`).join("")}</div>`;
 }
@@ -707,6 +735,8 @@ const INTERVALS=[0,10*60e3,864e5,3*864e5,7*864e5,16*864e5];
 function dueFrames(){const n=Date.now();return FRAMES.filter(f=>S.frames[f.id]&&S.frames[f.id].due<=n).sort((a,b)=>S.frames[a.id].due-S.frames[b.id].due)}
 function buildPlan(){
   let rv=dueFrames().slice(0,2);const fresh=FRAMES.filter(f=>!S.frames[f.id]);
+  // 已經學過幾個母框的人，先拿到有用法說明的新母框；新手照原本順序
+  if(FRAMES.length-fresh.length>=6)fresh.sort((a,b)=>NOTE_IDS.includes(b.id)-NOTE_IDS.includes(a.id));
   let nw=fresh.slice(0,rv.length>=2?1:2);
   if(rv.length+nw.length<3){const extra=FRAMES.filter(f=>S.frames[f.id]&&!rv.includes(f)).sort((a,b)=>S.frames[a.id].st-S.frames[b.id].st||S.frames[a.id].due-S.frames[b.id].due);rv=rv.concat(extra.slice(0,3-rv.length-nw.length))}
   return{rv,nw};
