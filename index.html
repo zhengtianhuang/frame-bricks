@@ -873,7 +873,8 @@ function wireDict(d){
 function micOff(){speakCtx=null;if(DICT){if(DICT.cancel)DICT.cancel();else try{DICT.stop().catch(()=>{})}catch(e){}}}
 // 說完但沒有全對：字留在輸入框，讓使用者自己決定送出、改字或重說
 // iPhone 主畫面版的辨識常常第二次就聾了：一旦某次什麼都沒收到，之後按紅鈕就改成叫出鍵盤，用鍵盤上的🎤聽寫（系統的，一定收得到）
-let MIC_KB=false;
+let MIC_KB=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+const MIC_KB_START={"zh-TW":"按紅鈕叫出鍵盤，再按鍵盤上的 🎤 說","zh-CN":"按红钮叫出键盘，再按键盘上的 🎤 说",ja:"赤いボタンでキーボードを出して、キーボードの 🎤 で話してください",ko:"빨간 버튼으로 키보드를 열고, 키보드의 🎤 로 말하세요",vi:"Bấm nút đỏ để mở bàn phím, rồi bấm 🎤 trên bàn phím để nói",es:"Pulsa el botón rojo para abrir el teclado y usa su 🎤 para hablar"};
 const MIC_KB_T={"zh-TW":"沒收到聲音 😢 再按紅鈕會叫出鍵盤，按鍵盤上的 🎤 說就可以","zh-CN":"没收到声音 😢 再按红钮会叫出键盘，按键盘上的 🎤 说就可以",ja:"音声が届きませんでした 😢 もう一度赤いボタンでキーボードが出ます。キーボードの 🎤 で話してください",ko:"소리가 안 들렸어요 😢 빨간 버튼을 다시 누르면 키보드가 나와요. 키보드의 🎤 로 말하세요",vi:"Không nghe được 😢 Bấm nút đỏ lần nữa để mở bàn phím, rồi bấm 🎤 trên bàn phím để nói",es:"No se oyó nada 😢 Pulsa el botón rojo otra vez para abrir el teclado y usa el 🎤 del teclado"};
 const MIC_KB_GO={"zh-TW":"按鍵盤上的 🎤 說，說完按送出","zh-CN":"按键盘上的 🎤 说，说完按提交",ja:"キーボードの 🎤 で話して、送信を押してください",ko:"키보드의 🎤 로 말하고 제출을 누르세요",vi:"Bấm 🎤 trên bàn phím để nói, xong bấm Gửi",es:"Usa el 🎤 del teclado y luego pulsa Enviar"};
 const kbT=o=>o[LANG]||o["zh-TW"];
@@ -883,7 +884,7 @@ function cardSpeak(f,st){
   const skeleton=f.en.replace(/\{\d\}/g,"＿＿");
   st.innerHTML=`<div class="kind">${T.kSpeak}</div><h2 class="prompt">${esc(fill(f,ch,"zh"))}</h2>
    <div class="zh">${T.hintFrame}<span style="font-family:var(--f-display)">${esc(skeleton)}</span></div>
-   <div class="mic" id="micArea">${DICT?`<button class="micbtn" id="mic" aria-label="按下開始說">●</button><div class="heard" id="heard">${T.micIdle}</div>`:""}</div>
+   <div class="mic" id="micArea">${DICT?`<button class="micbtn" id="mic" aria-label="按下開始說">●</button><div class="heard" id="heard">${MIC_KB?kbT(MIC_KB_START):T.micIdle}</div>`:""}</div>
    <div class="typerow"><input id="typed" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="${DICT?T.typeOr:T.typeAfter}"><button class="btn" id="check" disabled>${T.submit}</button></div>
    <div class="row"><button class="linkbtn" id="giveup">${T.giveup}</button></div>`;
   function finish(text,via){if(finished)return;finished=true;micOff();const sc=similar(text,target);const ok=sc>=.8;mark(f,ok);
@@ -892,7 +893,7 @@ function cardSpeak(f,st){
   const inp=st.querySelector("#typed"),chk=st.querySelector("#check");
   const put=t=>{inp.value=t;chk.disabled=!t.trim();inp.scrollLeft=inp.scrollWidth};
   inp.oninput=()=>{chk.disabled=!inp.value.trim();heard="";if(live||busy){live=busy=false;if(DICT.cancel)DICT.cancel();else DICT.stop().catch(()=>{});const m=st.querySelector("#mic");m.classList.remove("live");m.textContent="●";st.querySelector("#heard").textContent=T.micIdle}};
-  chk.onclick=()=>{const v=inp.value.trim();if(v)finish(v,heard?"voice":"type")};
+  chk.onclick=()=>{const v=inp.value.trim();if(v)finish(v,heard||MIC_KB?"voice":"type")};
   st.querySelector("#typed").onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();st.querySelector("#check").click()}};
   st.querySelector("#giveup").onclick=()=>finish("","none");
   const mic=st.querySelector("#mic");
