@@ -163,6 +163,7 @@ button.brick:hover{transform:translateY(-2px)} button.brick:active{transform:tra
 .skhead h3{margin:0;font-size:1.1rem}.skhead p{margin:4px 0 0;color:var(--muted);font-size:.88rem;line-height:1.55}
 .skdays{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin-top:14px}
 .skday{text-align:left;padding:10px 12px;border-radius:10px;background:var(--plate);color:var(--fg);display:flex;flex-direction:column;gap:2px;border:2px solid transparent}
+.skdaily{width:100%;margin-top:12px}.skw.fade{opacity:.55;border-style:dashed}
 .skday b{font-size:.85rem}.skday span{font-size:.78rem;color:var(--muted);line-height:1.35}
 .skday.ok{background:var(--goodbg)}.skday.ok b::after{content:" ✓";color:var(--good)}
 .skday.cur{border-color:var(--b1)}
@@ -751,6 +752,8 @@ function start(){
   nw.forEach(f=>cards.push({t:"swap",f}));
   rv.forEach(f=>cards.push({t:"build",f}));
   const sp=shuffle(rv.concat(nw)).slice(0,2);sp.forEach(f=>cards.push({t:"speak",f}));
+  // 骨架詞混進母框練習：開始過水泥骨架後，每輪穿插 2 題最弱的小詞
+  if(S.skel&&S.skel.d[1])skGlueCards(null,2).forEach((g,k)=>cards.splice(Math.round(cards.length*(k?.75:.4)),0,{t:"glue",g}));
   // 避免同一題型連續太多：把 review 的 build 換成 swap 若前一張也是 build
   for(let i=1;i<cards.length;i++)if(cards[i].t==="build"&&cards[i-1].t==="build"&&cards[i].f!==cards[i-1].f&&S.frames[cards[i].f.id])cards[i].t="swap";
   G={cards,i:0,combo:0,best:0,xp:0,right:0,total:0,res:{},st0:{},nw:nw.map(f=>f.id),lvl0:level(S.xp)};
@@ -1044,32 +1047,52 @@ const skSent=g=>skP().g?skP().g[g.i]:g.z;
 const skStory=s=>{const p=skP();return p.s?{t:s.t,l:s.l.map((x,j)=>[x[0],p.s[s.i*6+j]]),q:s.q.map((x,j)=>[x[0],p.q[s.i][j][0],p.q[s.i][j].slice(1)])}:s};
 if(!S.skel)S.skel={w:{},d:{}};
 const skW=w=>S.skel.w[w]||0;
+if(!S.skel.t)S.skel.t={};
+// 熟練度會隨時間變淡：每 7 天沒練就退一格，逼你回來複習
+const skAge=w=>S.skel.t[w]?Math.floor((Date.now()-S.skel.t[w])/(7*864e5)):0;
+const skE=w=>Math.max(0,skW(w)-skAge(w));
+const SK_X={"zh-TW":["每日骨架","約 5 分鐘，優先練你最弱、最久沒碰的詞","每日骨架完成","明天再來一組，把 50 格全部點亮","虛線 = 太久沒練、開始變淡"],
+"zh-CN":["每日骨架","约 5 分钟，优先练你最弱、最久没碰的词","每日骨架完成","明天再来一组，把 50 格全部点亮","虚线 = 太久没练、开始变淡"],
+ja:["毎日の骨組み","約5分。苦手な語、しばらく使っていない語を優先します","毎日の骨組み 完了","明日も1セット。50マスを全部光らせよう","点線 = しばらく練習していない語"],
+ko:["매일 뼈대","약 5분, 약하거나 오래 안 본 단어부터 연습해요","매일 뼈대 완료","내일 또 한 세트, 50칸을 모두 밝혀 보세요","점선 = 오래 연습 안 해서 흐려지는 중"],
+vi:["Khung xương mỗi ngày","Khoảng 5 phút, ưu tiên từ bạn yếu nhất và lâu chưa ôn","Hoàn thành khung xương hôm nay","Mai làm thêm một lượt, thắp sáng cả 50 ô nhé","Viền đứt = lâu chưa ôn, đang mờ dần"],
+es:["Esqueleto diario","Unos 5 minutos, primero tus palabras más débiles o más olvidadas","Esqueleto diario completado","Mañana otra ronda: enciende las 50 casillas","Línea discontinua = hace tiempo que no la practicas"]};
+const skX=k=>(SK_X[LANG]||SK_X["zh-TW"])[k];
 function skDay(){for(let i=0;i<7;i++)if(!S.skel.d[i+1])return i+1;return 7}
 function skGlueCards(words,n){
   let pool=SK_GLUE.filter(g=>!words||words.includes(g.a));
-  pool=shuffle(pool).sort((a,b)=>skW(a.a)-skW(b.a));
+  pool=shuffle(pool).sort((a,b)=>skE(a.a)-skE(b.a));
   return shuffle(pool.slice(0,n));
 }
 function startSkel(day){
-  ac();const D=SK_DAYS[day-1];const cards=[];
+  ac();const D=SK_DAYS[day-1]||{w:null};const cards=[];
   const words=D.w||null;
-  const glue=skGlueCards(words,day===7?10:8);
-  const story=SK_STORIES[(day-1)%SK_STORIES.length];
+  const glue=skGlueCards(words,day===7||day===0?10:8);
+  const story=day?SK_STORIES[(day-1)%SK_STORIES.length]:SK_STORIES[Math.floor(Math.random()*SK_STORIES.length)];
   glue.slice(0,4).forEach(g=>cards.push({t:"glue",g}));
   cards.push({t:"para",s:story});
   glue.slice(4).forEach(g=>cards.push({t:"glue",g}));
-  cards.push({t:"spot",s:story});
+  skStoryGlue(SK_STORIES[(story.i+1)%SK_STORIES.length],2,words).forEach(g=>cards.push({t:"glue",g}));
   G={kind:"skel",day,cards,i:0,combo:0,best:0,xp:0,right:0,total:0,res:{},st0:{},nw:[],lvl0:level(S.xp)};
   $("home").hidden=true;$("done").hidden=true;$("play").hidden=false;window.scrollTo(0,0);
   next(true);
 }
-function skMark(w,ok){G.total++;if(ok){G.right++;S.skel.w[w]=skW(w)+1}else S.skel.w[w]=Math.max(0,skW(w)-1);save()}
+// 故事填空：從故事句裡挖掉一個骨架詞（取代以前的「圈出重複三次」，圈 I、and 沒什麼意義）
+function skStoryGlue(story,n,words){
+  const tr=skStory(story).l,out=[];
+  story.l.forEach(([e],j)=>{const toks=e.match(/[A-Za-z']+/g)||[];
+    toks.forEach(tk=>{const w=SK_WORDS.find(x=>x.toLowerCase()===tk.toLowerCase());if(!w||w==="a"||w==="I"||(words&&!words.includes(w)))return;
+      out.push({a:w,s:e.replace(new RegExp(`\\b${tk}\\b`),"___"),full:e,zt:tr[j][1],x:[]})})});
+  const seen=new Set();
+  return shuffle(out).sort((a,b)=>skE(a.a)-skE(b.a)).filter(g=>{if(seen.has(g.full))return false;seen.add(g.full);return true}).slice(0,n);
+}
+function skMark(w,ok){S.skel.t[w]=Date.now();G.total++;if(ok){G.right++;S.skel.w[w]=skW(w)+1}else S.skel.w[w]=Math.max(0,skW(w)-1);save()}
 // ① 水泥填空
 function cardGlue(c,st){
   const g=c.g;const grp=SK_GROUP.find(x=>x.includes(g.a))||SK_WORDS;
   const opts=shuffle([g.a].concat(shuffle(grp.filter(w=>w!==g.a&&!g.x.includes(w))).slice(0,3)));
-  const full=g.s.replace("___",g.a);
-  st.innerHTML=`<div class="kind">${skT(4)}</div><h2 class="prompt">${esc(skSent(g))}</h2>
+  const full=g.full||g.s.replace("___",g.a);
+  st.innerHTML=`<div class="kind">${skT(4)}</div><h2 class="prompt">${esc(g.zt||skSent(g))}</h2>
    <div class="sentence skline">${esc(g.s).replace("___",'<span class="slot s1" id="gl"></span>')}</div>
    <div class="choices" id="gch">${opts.map((o,k)=>`<button class="brick s1" data-o="${esc(o)}" data-k="${k+1}">${esc(o)}<span class="key">${k+1}</span></button>`).join("")}</div>`;
   let done=false;
@@ -1124,14 +1147,14 @@ function cardSpot(c,st){
     showSheet(ok,ok?skT(17):skT(18,hit.length,targets.length)+(wrong.length?skT(19,wrong.length):""),list+"\n"+skT(20),null)};
 }
 function endSkel(){
-  S.bestCombo=Math.max(S.bestCombo||0,G.best);S.skel.d[G.day]=true;save();
+  S.bestCombo=Math.max(S.bestCombo||0,G.best);if(G.day)S.skel.d[G.day]=true;else S.skel.last=today();save();
   sfx.win();hideSheet();
   const acc=G.total?Math.round(G.right/G.total*100):0,lv=level(S.xp);
-  const solid=SK_WORDS.filter(w=>skW(w)>=2).length;
+  const solid=SK_WORDS.filter(w=>skE(w)>=2).length;
   $("play").hidden=true;const d=$("done");d.hidden=false;
-  d.innerHTML=`<div class="done"><div class="kind">${skT(21,G.day)}</div><div class="big">+${G.xp}</div><p style="margin:6px 0 0">XP${lv>G.lvl0?"・"+T.lvUp(lv):""}</p>
+  d.innerHTML=`<div class="done"><div class="kind">${G.day?skT(21,G.day):skX(2)}</div><div class="big">+${G.xp}</div><p style="margin:6px 0 0">XP${lv>G.lvl0?"・"+T.lvUp(lv):""}</p>
    <div class="grid3"><div class="stat"><b>${acc}%</b><span>${T.acc}</span></div><div class="stat"><b>${solid}/50</b><span>${skT(22)}</span></div><div class="stat"><b>${streakNow()}</b><span>${T.streak}</span></div></div>
-   <p>${G.day<7?skT(23,G.day+1,skTitle(G.day)):skT(24)}</p>
+   <p>${!G.day?skX(3):G.day<7?skT(23,G.day+1,skTitle(G.day)):skT(24)}</p>
    <div class="row"><button class="btn" id="again">${skT(25)}</button><button class="btn ghost" id="toHome">${T.home}</button></div></div>`;
   const day=G.day;$("again").onclick=()=>startSkel(day);$("toHome").onclick=home;
   if(lv>G.lvl0)toast(T.lvlToast(lv));
@@ -1139,11 +1162,12 @@ function endSkel(){
 }
 function renderSkel(){
   const box=$("skelBox");if(!box)return;const cur=skDay();
-  const solid=SK_WORDS.filter(w=>skW(w)>=2).length;
+  const solid=SK_WORDS.filter(w=>skE(w)>=2).length;
   box.innerHTML=`<div class="skhead"><div><h3>${skT(0)}</h3><p>${skT(1)} ${skT(2)} <b>${solid}</b>/50</p></div></div>
+   ${S.skel.d[7]?`<button class="btn skdaily" id="skDaily">${skX(0)}${S.skel.last===today()?" ✓":""}<br><small style="font-weight:400;opacity:.8">${skX(1)}</small></button>`:""}
    <div class="skdays">${SK_DAYS.map((d,i)=>`<button class="skday ${S.skel.d[i+1]?"ok":""} ${i+1===cur?"cur":""}" data-day="${i+1}"><b>${skT(3,i+1)}</b><span>${esc(skTitle(i))}</span></button>`).join("")}</div>
-   <div class="skwords">${SK_WORDS.map(w=>{const n=skW(w);return`<span class="skw ${n>=2?"l2":n>=1?"l1":""}" title="${esc(skMean(w))}">${esc(w)}</span>`}).join("")}</div>`;
-  box.onclick=e=>{const b=e.target.closest("[data-day]");if(b)startSkel(+b.dataset.day)};
+   <div class="skwords">${SK_WORDS.map(w=>{const n=skE(w);return`<span class="skw ${n>=2?"l2":n>=1?"l1":""} ${skW(w)>n?"fade":""}" title="${esc(skMean(w))}">${esc(w)}</span>`}).join("")}</div>`;
+  box.onclick=e=>{if(e.target.closest("#skDaily"))return startSkel(0);const b=e.target.closest("[data-day]");if(b)startSkel(+b.dataset.day)};
 }
 const _rh=renderHome;renderHome=function(){_rh();renderSkel()};
 renderSkel();
