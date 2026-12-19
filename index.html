@@ -872,6 +872,11 @@ function wireDict(d){
 }
 function micOff(){speakCtx=null;if(DICT){if(DICT.cancel)DICT.cancel();else try{DICT.stop().catch(()=>{})}catch(e){}}}
 // 說完但沒有全對：字留在輸入框，讓使用者自己決定送出、改字或重說
+// iPhone 主畫面版的辨識常常第二次就聾了：一旦某次什麼都沒收到，之後按紅鈕就改成叫出鍵盤，用鍵盤上的🎤聽寫（系統的，一定收得到）
+let MIC_KB=false;
+const MIC_KB_T={"zh-TW":"沒收到聲音 😢 再按紅鈕會叫出鍵盤，按鍵盤上的 🎤 說就可以","zh-CN":"没收到声音 😢 再按红钮会叫出键盘，按键盘上的 🎤 说就可以",ja:"音声が届きませんでした 😢 もう一度赤いボタンでキーボードが出ます。キーボードの 🎤 で話してください",ko:"소리가 안 들렸어요 😢 빨간 버튼을 다시 누르면 키보드가 나와요. 키보드의 🎤 로 말하세요",vi:"Không nghe được 😢 Bấm nút đỏ lần nữa để mở bàn phím, rồi bấm 🎤 trên bàn phím để nói",es:"No se oyó nada 😢 Pulsa el botón rojo otra vez para abrir el teclado y usa el 🎤 del teclado"};
+const MIC_KB_GO={"zh-TW":"按鍵盤上的 🎤 說，說完按送出","zh-CN":"按键盘上的 🎤 说，说完按提交",ja:"キーボードの 🎤 で話して、送信を押してください",ko:"키보드의 🎤 로 말하고 제출을 누르세요",vi:"Bấm 🎤 trên bàn phím để nói, xong bấm Gửi",es:"Usa el 🎤 del teclado y luego pulsa Enviar"};
+const kbT=o=>o[LANG]||o["zh-TW"];
 const MIC_DONE={"zh-TW":"可以直接送出、改字，或按紅鈕重說","zh-CN":"可以直接提交、改字，或按红钮重说",ja:"そのまま送信、修正、または赤いボタンで言い直せます",ko:"그대로 제출하거나, 고치거나, 빨간 버튼으로 다시 말하세요",vi:"Gửi luôn, sửa lại, hoặc bấm nút đỏ để nói lại",es:"Envíalo, corrígelo o pulsa el botón rojo para repetir"};
 function cardSpeak(f,st){
   const ch=randChoice(f);const target=fill(f,ch,"en");let heard="",done="",live=false,busy=false,finished=false;
@@ -895,8 +900,11 @@ function cardSpeak(f,st){
     speakCtx={partial:t=>{const v=(done+" "+t).trim();heard=v;put(v)},final:t=>{done=heard=(done+" "+t).trim();put(heard)},
       state:(s,code)=>{live=s==="listening";if(live)hd.textContent=T.listening;if(s==="idle")busy=false;mic.classList.toggle("live",live);mic.textContent=live?"■":"●";
         if(s==="idle"&&!finished){if(heard&&similar(heard,target)>=.8)finish(heard,"voice");
-          else hd.textContent=heard?(MIC_DONE[LANG]||MIC_DONE["zh-TW"]):code==="not_granted"?T.micDenied:T.micRetry}}};
-    mic.onclick=()=>{if(live||busy){DICT.stop().catch(()=>{});return}busy=true;heard=done="";put("");hd.textContent="…";
+          else{if(!heard&&code!=="not_granted"&&/iPhone|iPad|iPod/.test(navigator.userAgent))MIC_KB=true;
+            hd.textContent=heard?(MIC_DONE[LANG]||MIC_DONE["zh-TW"]):code==="not_granted"?T.micDenied:MIC_KB?kbT(MIC_KB_T):T.micRetry}}}};
+    mic.onclick=()=>{if(live||busy){DICT.stop().catch(()=>{});return}
+      if(MIC_KB){heard=done="";inp.value="";chk.disabled=true;inp.focus();hd.textContent=kbT(MIC_KB_GO);return}
+      busy=true;heard=done="";put("");hd.textContent="…";
       DICT.start().catch(e=>{busy=false;hd.textContent=e&&e.code==="not_granted"?T.micDenied:T.micRetry})};
   }else setTimeout(()=>{const i=st.querySelector("#typed");i&&i.focus()},100);
 }
